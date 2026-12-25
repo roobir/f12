@@ -5,6 +5,8 @@ import { administrator, apps, hostOf } from './world.mjs';
 let cookie = '';
 function call(method, path, body) {
   return new Promise((done, failed) => {
+    // F12 made this certificate itself, a moment ago in the container next door.
+    // nosemgrep: bypass-tls-verification
     const request = https.request(`https://control:8181/api/v1/${path}`, { method, rejectUnauthorized: false, headers: { cookie, 'content-type': 'application/json' } }, async (response) => {
       cookie = response.headers['set-cookie']?.map((c) => c.split(';')[0]).join('; ') ?? cookie;
       const text = (await response.toArray()).join('');

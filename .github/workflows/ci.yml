@@ -118,6 +118,7 @@ jobs:
       - name: Build the images, scan them, and test one container, two containers and several hosts
         run: |
           export TMPDIR="$RUNNER_TEMP"
+          docker run --rm -v "$PWD/web:/web" -w /web "$NODE_IMAGE" sh -ec 'npm ci --no-audit && npm run build' # goes into the binaries
           test/upgrade/run.sh
           for target in data-plane control-plane; do # data-plane is aio with another mode
             docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v "$PWD/.trivyignore.yaml:/ignore.yaml:ro" "$TRIVY_IMAGE" image \
