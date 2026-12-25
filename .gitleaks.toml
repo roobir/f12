@@ -1,0 +1,3 @@
+# gitleaks configuration: the default rules. Findings allowed on purpose go here with a reason.
+[extend]
+useDefault = true

@@ -1,0 +1,9 @@
+#!/bin/sh
+# The f12 command on a machine without a container: f12 version, f12 reset-password NAME, ...
+# It runs the active version as the user of the service, with the settings of the service.
+set -eu
+[ "$(id -u)" = 0 ] || { echo "Run this as root" >&2; exit 1; }
+set -a
+# shellcheck source=/dev/null
+. /etc/f12/f12.env
+exec setpriv --reuid f12 --regid f12 --init-groups --no-new-privs /opt/f12/current/bin/f12 "$@"

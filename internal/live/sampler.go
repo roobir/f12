@@ -1,0 +1,103 @@
+package live
+
+// Measuring one Envoy, and adding up what several hosts measured.
+
+import (
+	"context"
+	"slices"
+	"strings"
+	"time"
+)
+
+// maxGap is how far apart two readings may be. Rates over a longer time would be misleading.
+const maxGap = 5 * time.Second
+
+// Sampler measures one Envoy. It is not safe for use by several goroutines.
+type Sampler struct {
+	envoy  envoy
+	before *reading
+}
+
+// NewSampler measures the Envoy behind an admin socket.
+func NewSampler(adminSocket string) *Sampler { return &Sampler{envoy: envoy{adminSocket}} }
+
+// Sample takes a reading. If Envoy does not answer, the sample says that it is down.
+func (s *Sampler) Sample(ctx context.Context) Sample {
+	now, err := s.envoy.read(ctx)
+	if err != nil {
+		s.before = nil
+		return none()
+	}
+	if s.before != nil && now.at.Sub(s.before.at) > maxGap {
+		s.before = nil
+	}
+	out := now.since(s.before)
+	s.before = &now
+	return out
+}
+
+func none() Sample {
+	return Sample{At: time.Now().UnixMilli(), Sites: map[string]Site{}, Pools: map[string][]Member{}}
+}
+
+// severity decides which state to show when hosts disagree about a member: the worst one, as
+// some visitors notice it.
+var severity = []string{Healthy, Draining, Offline, Failed}
+
+// Merge adds up what several hosts measured. The time to answer is the average, weighted by traffic.
+func Merge(samples []Sample) Sample {
+	out := none()
+	out.Hosts = shares(samples)
+	for _, s := range samples {
+		out.Engine = out.Engine || s.Engine
+		out.Listed += s.Listed
+		out.ScriptErrors += s.ScriptErrors
+		for id, site := range s.Sites {
+			sum := out.Sites[id]
+			if all := sum.PerSecond + site.PerSecond; all > 0 {
+				sum.Millis = (sum.Millis*sum.PerSecond + site.Millis*site.PerSecond) / all
+			} else {
+				sum.Millis = max(sum.Millis, site.Millis)
+			}
+			sum.PerSecond += site.PerSecond
+			sum.Errors += site.Errors
+			sum.Refused += site.Refused
+			sum.Listed += site.Listed
+			out.Sites[id] = sum
+		}
+		for id, members := range s.Pools {
+			for _, m := range members {
+				out.Pools[id] = addMember(out.Pools[id], m)
+			}
+		}
+	}
+	return out
+}
+
+// shares lists the hosts of each site, always in the same order.
+func shares(samples []Sample) map[string][]Share {
+	if len(samples) < 2 {
+		return nil
+	}
+	out := map[string][]Share{}
+	for _, s := range slices.SortedFunc(slices.Values(samples), func(a, b Sample) int { return strings.Compare(a.Host, b.Host) }) {
+		for id, site := range s.Sites {
+			out[id] = append(out[id], Share{s.Host, site.PerSecond, site.Errors})
+		}
+	}
+	return out
+}
+
+func addMember(list []Member, m Member) []Member {
+	i := slices.IndexFunc(list, func(x Member) bool { return x.Host == m.Host && x.Address == m.Address })
+	if i < 0 {
+		list = append(list, m)
+		slices.SortFunc(list, func(a, b Member) int { return strings.Compare(a.Address, b.Address) })
+		return list
+	}
+	list[i].Active += m.Active
+	if slices.Index(severity, m.State) > slices.Index(severity, list[i].State) {
+		list[i].State = m.State
+	}
+	return list
+}

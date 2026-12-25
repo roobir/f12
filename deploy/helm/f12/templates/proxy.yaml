@@ -1,0 +1,89 @@
+{{- $c := merge (dict "part" "proxy" "image" "data-plane" "settings" .Values.proxy) . }}
+{{- $name := include "f12.name" $c }}
+# A StatefulSet, because each proxy keeps the identity it got when it joined.
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: {{ $name }}
+  labels: {{- include "f12.labels" $c | nindent 4 }}
+spec:
+  replicas: {{ .Values.proxy.replicas }}
+  serviceName: {{ $name }}
+  podManagementPolicy: Parallel
+  selector:
+    matchLabels: {{- include "f12.selector" $c | nindent 6 }}
+  template:
+    metadata:
+      labels: {{- include "f12.labels" $c | nindent 8 }}
+    spec:
+      automountServiceAccountToken: false
+      terminationGracePeriodSeconds: 45
+      {{- include "f12.pod" $c | nindent 6 }}
+      containers:
+        - name: f12
+          {{- include "f12.container" $c | nindent 10 }}
+          env:
+            - name: F12_POD_NAME
+              valueFrom: {fieldRef: {fieldPath: metadata.name}}
+            - {name: F12_JOIN_CODE_FILE, value: /run/secrets/join/$(F12_POD_NAME)}
+            - {name: F12_STOP_DELAY, value: 5s} # until the Service has stopped sending traffic
+          ports:
+            - {name: http, containerPort: 8080}
+            - {name: https, containerPort: 8443}
+            - {name: http3, containerPort: 8443, protocol: UDP}
+            - {name: health, containerPort: 8183}
+          # Passes once this proxy has its settings. No liveness probe: the launcher restarts Envoy.
+          readinessProbe:
+            httpGet: {path: /health, port: health}
+            periodSeconds: 5
+            timeoutSeconds: 2
+          volumeMounts:
+            - {name: data, mountPath: /data}
+            - {name: run, mountPath: /run/f12}
+            - {name: join, mountPath: /run/secrets/join, readOnly: true}
+      volumes:
+        - name: run
+          emptyDir: {medium: Memory}
+        - name: join
+          secret: {secretName: {{ .Values.joinSecretName }}, defaultMode: 0440, optional: true}
+  volumeClaimTemplates:
+    - metadata: {name: data}
+      spec:
+        accessModes: [ReadWriteOnce]
+        {{- with .Values.proxy.storage.className }}
+        storageClassName: {{ . }}
+        {{- end }}
+        resources: {requests: {storage: {{ .Values.proxy.storage.size }}}}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $name }}
+  labels: {{- include "f12.labels" $c | nindent 4 }}
+  {{- with .Values.proxy.service.annotations }}
+  annotations: {{- toYaml . | nindent 4 }}
+  {{- end }}
+spec:
+  type: {{ .Values.proxy.service.type }}
+  {{- if ne .Values.proxy.service.type "ClusterIP" }}
+  externalTrafficPolicy: {{ .Values.proxy.service.externalTrafficPolicy }}
+  {{- end }}
+  selector: {{- include "f12.selector" $c | nindent 4 }}
+  ports:
+    - {name: http, port: 80, targetPort: http}
+    - {name: https, port: 443, targetPort: https}
+    {{- if .Values.proxy.service.http3 }}
+    - {name: http3, port: 443, targetPort: http3, protocol: UDP}
+    {{- end }}
+{{- if gt (int .Values.proxy.replicas) 1 }}
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: {{ $name }}
+  labels: {{- include "f12.labels" $c | nindent 4 }}
+spec:
+  maxUnavailable: 1
+  selector:
+    matchLabels: {{- include "f12.selector" $c | nindent 6 }}
+{{- end }}

@@ -1,0 +1,46 @@
+# F12 with two proxies, a few invented apps and visitors, for the tour in the README: see start.sh.
+# All addresses are from ranges that exist only for documentation.
+name: f12-demo
+x-f12: &f12
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  tmpfs: ["/run/f12:mode=0700,uid=65532,gid=65532"]
+x-node: &node
+  image: node:24.24.0-alpine3.25
+  init: true
+  volumes: [".:/demo:ro"]
+services:
+  control:
+    <<: *f12
+    image: ${CONTROL_IMAGE:-ghcr.io/roobir/f12-control-plane:0.1}
+    ports: ["127.0.0.1:8181:8181"]
+    networks: { demo: { ipv4_address: 192.0.2.10 } }
+  edge-1:
+    <<: *f12
+    image: ${DATA_IMAGE:-ghcr.io/roobir/f12-data-plane:0.1}
+    environment: { F12_JOIN_CODE: "${CODE_1:-}", F12_NAME: edge-1 }
+    ports: ["127.0.0.1:8443:8443"]
+    networks: { demo: { ipv4_address: 192.0.2.11 } }
+  edge-2:
+    <<: *f12
+    image: ${DATA_IMAGE:-ghcr.io/roobir/f12-data-plane:0.1}
+    environment: { F12_JOIN_CODE: "${CODE_2:-}", F12_NAME: edge-2 }
+    networks: { demo: { ipv4_address: 192.0.2.12 } }
+  apps:
+    <<: *node
+    command: node /demo/apps.mjs
+    networks: { demo: { ipv4_address: 192.0.2.20 } }
+  visitors:
+    <<: *node
+    command: node /demo/visitors.mjs
+    networks: { demo: { ipv4_address: 192.0.2.50 } }
+  seed:
+    <<: *node
+    profiles: [seed]
+    environment: { SETUP_CODE: "${SETUP_CODE:-}", CHAIN: "${CHAIN:-}", KEY: "${KEY:-}" }
+    command: node /demo/seed.mjs
+    networks: [demo]
+networks:
+  demo:
+    ipam: { config: [{ subnet: 192.0.2.0/24 }] }

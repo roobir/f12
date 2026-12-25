@@ -1,0 +1,99 @@
+/* The colours to choose from; lib/theme.ts has their names. Surfaces and words are quiet. A colour always
+   means something: cyan or blue is traffic, blue makes changes live, green is healthy, red is blocked or broken, and
+   amber wants somebody to look. Without a choice it is deep slate. themes.test.tsx checks the contrast of every pair in use. */
+:root,
+[data-theme="dark"] {
+  color-scheme: dark;
+  --canvas: #080f19;
+  --card: #131b2d;
+  --panel: #182338; /* buttons, and rows under the pointer */
+  --input: #0d1526;
+  --border: #1e293b;
+  --control: #64748b; /* edges of what can be operated */
+  --text: #e2e8f0;
+  --muted: #94a3b8;
+  --accent: #06b6d4;
+  --on-accent: #041017;
+  --live: #2563eb; /* what makes changes live */
+  --on-live: #ffffff;
+  --traffic: #06b6d4; /* lines and bars of figures, and the page that is open */
+  --ok: #10b981;
+  --pending: #f59e0b;
+  --stop: #fb7185;
+}
+[data-theme="black"] {
+  color-scheme: dark;
+  --canvas: #000000;
+  --card: #11141b;
+  --panel: #1d222d;
+  --input: #090b10;
+  --border: #272d3a;
+  --control: #74809a;
+  --text: #f2f4f8;
+  --muted: #a6b0c3;
+  --accent: #f2f4f8;
+  --on-accent: #111111;
+  --live: #3565f5;
+  --on-live: #ffffff;
+  --traffic: #6f9bff;
+  --ok: #3fbf86;
+  --pending: #ffc45c;
+  --stop: #ff8d84;
+}
+[data-theme="light"] {
+  color-scheme: light;
+  --canvas: #cfd3d5;
+  --card: #dfe2e3;
+  --panel: #eceeee;
+  --input: #f5f6f6;
+  --border: #bcc2c5;
+  --control: #6d767b;
+  --text: #1d2326;
+  --muted: #434c51;
+  --accent: #1d2326;
+  --on-accent: #ffffff;
+  --live: #1f4fd8;
+  --on-live: #ffffff;
+  --traffic: #2953c0;
+  --ok: #14724a;
+  --pending: #7f4600;
+  --stop: #b1110d;
+}
+[data-theme="green"] {
+  color-scheme: dark;
+  --canvas: #1b3a30;
+  --card: #234739;
+  --panel: #2d5646;
+  --input: #153027;
+  --border: #365f4e;
+  --control: #76a08c;
+  --text: #f4eedc;
+  --muted: #b9ccbd;
+  --accent: #f4eedc;
+  --on-accent: #153027;
+  --live: #a9c7ff;
+  --on-live: #12264f;
+  --traffic: #a9c7ff;
+  --ok: #7ddba6;
+  --pending: #ffbf5a;
+  --stop: #ffc5bd;
+}
+[data-theme="blue"] {
+  color-scheme: dark;
+  --canvas: #1c2b42;
+  --card: #253652;
+  --panel: #304363;
+  --input: #152236;
+  --border: #3a4e70;
+  --control: #7f93b6;
+  --text: #edf1f7;
+  --muted: #b6c4da;
+  --accent: #edf1f7;
+  --on-accent: #152236;
+  --live: #8fb8ff;
+  --on-live: #0e1e3d;
+  --traffic: #8fb8ff;
+  --ok: #6bd3a0;
+  --pending: #ffc45c;
+  --stop: #ffaaa2;
+}

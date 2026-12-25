@@ -1,0 +1,19 @@
+# Build output
+/bin/
+/dist/
+web/dist/*
+!web/dist/.gitkeep
+web/node_modules/
+*.tsbuildinfo
+*.so
+*.h
+
+# Never commit keys or runtime data
+*.key
+*.pem
+.env
+/data/
+.DS_Store
+
+# The recorder of the tour
+/demo/node_modules/

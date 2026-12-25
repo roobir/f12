@@ -1,0 +1,119 @@
+/* Quiet surfaces, so that a colour is seen and means something; see themes.css. */
+@import "tailwindcss";
+@import "./fonts.css";
+@import "./themes.css";
+
+/* "inline" makes every class read the theme where it is used, so that a sample of another theme can be shown. */
+@theme inline {
+  --color-*: initial;
+  --color-canvas: var(--canvas);
+  --color-card: var(--card);
+  --color-panel: var(--panel);
+  --color-input: var(--input);
+  --color-border: var(--border);
+  --color-control: var(--control);
+  --color-text: var(--text);
+  --color-muted: var(--muted);
+  --color-accent: var(--accent);
+  --color-on-accent: var(--on-accent);
+  --color-live: var(--live);
+  --color-on-live: var(--on-live);
+  --color-traffic: var(--traffic);
+  --color-ok: var(--ok);
+  --color-pending: var(--pending);
+  --color-stop: var(--stop);
+  --radius-md: 8px;
+  --radius-lg: 10px;
+  --radius-xl: 12px;
+  --font-sans: system-ui, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, monospace;
+}
+
+@layer base {
+  html {
+    scroll-padding-top: 8rem; /* a search bar that sticks to the top must not cover what has the focus */
+  }
+  body {
+    @apply bg-canvas text-text font-sans text-sm tabular-nums antialiased;
+  }
+  *,
+  ::before,
+  ::after {
+    border-color: var(--border);
+  }
+  :focus-visible {
+    outline: 2px solid var(--text);
+    outline-offset: 2px;
+  }
+  button:not(:disabled) {
+    cursor: pointer;
+  }
+  code {
+    @apply font-mono text-[0.92em];
+  }
+}
+
+/* A panel: a surface with a fine edge, just above the page. */
+@utility frame {
+  position: relative;
+  border-radius: var(--radius-xl);
+  border: 1px solid var(--border);
+  background: var(--card);
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.18);
+}
+
+/* Names of figures and columns. */
+@utility label {
+  font-size: 13px;
+  color: var(--muted);
+}
+
+/* A link in text or beside a title. Names in lists are links too, but only show it under the pointer. */
+@utility link {
+  text-decoration: underline;
+  text-decoration-color: var(--control);
+  text-underline-offset: 3px;
+  &:hover {
+    text-decoration-color: currentColor;
+  }
+}
+
+/* Something is broken: a filled block, the same in every theme. All that is inside takes its colours from it. */
+@utility alarm {
+  --card: #b3203a;
+  --panel: #951830;
+  --border: #d4637a;
+  --control: #ffd7de;
+  --text: #ffffff;
+  --muted: #ffffff;
+  --traffic: #ffffff;
+  --ok: #ffffff;
+  --pending: #ffffff;
+  --stop: #ffffff;
+  background: var(--card);
+  color: var(--text);
+}
+
+/* Something needs a look before it breaks. */
+@utility caution {
+  --card: #ffc45c;
+  --panel: #f2b13f;
+  --border: #c98f2c;
+  --control: #6b4a0e;
+  --text: #251800;
+  --muted: #251800;
+  --ok: #251800;
+  --pending: #251800;
+  --stop: #251800;
+  background: var(--card);
+  color: var(--text);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    /* biome-ignore lint/complexity/noImportantStyles: a person's setting wins over every rule */
+    transition: none !important;
+  }
+}

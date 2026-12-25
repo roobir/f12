@@ -1,0 +1,7 @@
+/* The typeface for addresses and code, served by F12 itself. Text uses what every system has. */
+@font-face {
+  font-family: "JetBrains Mono";
+  src: url("./assets/jetbrains-mono-latin-wght-normal.woff2") format("woff2");
+  font-weight: 100 800;
+  font-display: swap;
+}

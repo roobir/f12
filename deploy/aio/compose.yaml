@@ -1,0 +1,21 @@
+# F12 at home: one container, one volume, no required settings.
+#   docker compose up -d && docker compose logs f12 | grep code
+# Then open https://<this host>:8181 and enter the code.
+services:
+  f12:
+    image: ghcr.io/roobir/f12-aio:0.1
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    stop_grace_period: 40s # f12 stops, then Envoy lets open requests finish
+    tmpfs: ["/run/f12:mode=0700,uid=65532,gid=65532"]
+    ports:
+      - "80:8080"
+      - "443:8443/tcp"
+      - "443:8443/udp" # HTTP/3
+      - "8181:8181" # administration; do not forward this port on your router
+      # - "8182:8182" # only if other hosts get their settings from this one
+    volumes: ["f12-data:/data"]
+volumes:
+  f12-data:

@@ -1,0 +1,13 @@
+# Ports 80 and 443 for F12, which itself has no right to open them.
+[Unit]
+Description=Ports of the F12 reverse proxy
+Before=f12.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/sbin/nft -f /opt/f12/current/ports.nft
+ExecStop=/usr/sbin/nft delete table inet f12
+
+[Install]
+WantedBy=multi-user.target

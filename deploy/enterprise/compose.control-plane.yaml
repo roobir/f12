@@ -1,0 +1,28 @@
+# An F12 control host that shares a PostgreSQL database with others. Run the same file on two
+# machines: one is active, the other takes over if it fails. Proxies run elsewhere; see
+# compose.data-plane.yaml. The three files must be readable by user ID 65532.
+services:
+  f12:
+    image: ghcr.io/roobir/f12-control-plane:0.1
+    hostname: control-1 # another one on each machine; the Hosts page shows it
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    stop_grace_period: 40s
+    tmpfs: ["/run/f12:mode=0700,uid=65532,gid=65532"]
+    environment:
+      F12_DATABASE_URL: "postgres://f12@db.example.com/f12?sslrootcert=/run/secrets/database-ca"
+      F12_DATABASE_PASSWORD_FILE: /run/secrets/database-password
+      F12_ENCRYPTION_KEY_FILE: /run/secrets/encryption-key # the same on every control host
+    ports:
+      - "8181:8181" # administration
+      - "8182:8182" # for the proxies
+    volumes: ["f12-data:/data"] # only firewall rules, which it can get again
+    secrets: [database-ca, database-password, encryption-key]
+secrets:
+  database-ca: {file: ./database-ca.pem} # who signed the certificate of the database server
+  database-password: {file: ./database-password}
+  encryption-key: {file: ./encryption-key} # openssl rand -base64 32; keep a copy elsewhere
+volumes:
+  f12-data:

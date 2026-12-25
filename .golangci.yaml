@@ -1,0 +1,27 @@
+# Lint rules. Run `golangci-lint run`; CI fails on any finding.
+version: "2"
+run:
+  build-tags: [no_fs_access] # as in every build, see scripts/build.sh
+linters:
+  default: standard
+  enable: [bodyclose, contextcheck, copyloopvar, errorlint, gocritic, gosec, misspell, nilerr, noctx, nolintlint, rowserrcheck, sqlclosecheck, unconvert, unparam, wastedassign]
+  settings:
+    errcheck:
+      exclude-functions: [(io.Closer).Close, (*os.File).Close, os.Remove, os.RemoveAll, (net.Conn).Close, (net.Listener).Close, (*database/sql.Rows).Close]
+    gosec:
+      excludes:
+        - G104 # unhandled errors: errcheck does this with exceptions for Close
+        - G304 # paths come from F12's own configuration, never from requests
+        - G703 # the same rule by taint analysis; versions are parsed strictly before use
+    nolintlint:
+      require-explanation: true
+      require-specific: true
+  exclusions:
+    rules:
+      - path: _test\.go|/testdata/
+        linters: [bodyclose, contextcheck, errcheck, gosec, noctx, unparam]
+formatters:
+  enable: [gofmt, goimports]
+  settings:
+    goimports:
+      local-prefixes: [github.com/roobir/f12]

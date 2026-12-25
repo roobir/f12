@@ -1,0 +1,189 @@
+# size-exception: one workflow, so that one gate can require every job.
+# ci: tests every change, and publishes the images of a release.
+#   pull request   tests, web, lint, secrets and container, all feeding "gate", the one check to
+#                  require in branch protection.
+#   tag vX.Y.Z     the same checks, then the three images for amd64 and arm64 on ghcr.io.
+# The programs and packages of a release are built and signed elsewhere: the release key must never
+# be available here (docs/releasing.md).
+name: ci
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+    tags: ["v*"]
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  LINT_IMAGE: docker.io/golangci/golangci-lint:v2.16.0
+  TRIVY_IMAGE: docker.io/aquasec/trivy:0.76.2
+  GITLEAKS_IMAGE: docker.io/zricethezav/gitleaks:v8.30.1
+  SEMGREP_IMAGE: docker.io/semgrep/semgrep:1.187.0
+  HADOLINT_IMAGE: docker.io/hadolint/hadolint:v2.15.1
+  ACTIONLINT_IMAGE: docker.io/rhysd/actionlint:1.7.12
+  HELM_IMAGE: docker.io/alpine/helm:4.3.3
+  GO_IMAGE: docker.io/library/golang:1.27.5-trixie
+  NODE_IMAGE: docker.io/library/node:24.24.0-alpine3.25
+  POSTGRES_IMAGE: docker.io/library/postgres:18.7-alpine3.25
+  ENVOY_IMAGE: docker.io/envoyproxy/envoy:distroless-v1.40.2
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - name: A database, Envoy and the firewall rules to test with
+        run: |
+          docker network create f12
+          docker run -d --name postgres --network f12 -e POSTGRES_USER=f12 -e POSTGRES_PASSWORD="$GITHUB_SHA" "$POSTGRES_IMAGE" -c max_connections=300
+          docker create --name envoy "$ENVOY_IMAGE" && docker cp -q envoy:/usr/local/bin/envoy "$RUNNER_TEMP/envoy"
+          scripts/fetch-rules.sh "$RUNNER_TEMP/crs" "$RUNNER_TEMP/crs-tests"
+      - name: Unit tests with the race detector, and known vulnerabilities in used code
+        run: |
+          docker run --rm -v "$PWD:/w" -w /w -v f12-go:/go -v "$RUNNER_TEMP:/t:ro" -e GOFLAGS=-buildvcs=false \
+            -e F12_RULES=/t/crs -e F12_RULES_TESTS=/t/crs-tests/tests/regression/tests "$GO_IMAGE" sh -ec '
+              go vet -tags no_fs_access ./...
+              go test -tags no_fs_access -race ./cmd/... ./internal/... ./plugins/script/...
+              go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 -tags no_fs_access ./cmd/... ./internal/...'
+      - name: Everything that touches the database again, with PostgreSQL
+        run: |
+          docker run --rm --network f12 -v "$PWD:/w" -w /w -v f12-go:/go -e GOFLAGS=-buildvcs=false -e F12_TEST_POSTGRES_PASSWORD="$GITHUB_SHA" \
+            -e F12_TEST_POSTGRES="postgres://f12@postgres/f12?sslmode=disable" "$GO_IMAGE" sh -ec '
+              go test -tags no_fs_access -race -p 2 $(go list -tags no_fs_access -f "{{if .TestImports}}{{.ImportPath}} {{join .TestImports \" \"}}{{end}}" ./internal/... |
+                grep -E "store/(storetest|pgtest)" | cut -d" " -f1)'
+      - name: End to end against the real Envoy
+        run: |
+          docker run --rm -v "$PWD:/w" -w /w -v f12-go:/go -v "$RUNNER_TEMP:/t:ro" -e GOFLAGS=-buildvcs=false "$GO_IMAGE" sh -ec '
+            scripts/build-module.sh /modules
+            F12_ENVOY=/t/envoy F12_MODULES=/modules F12_RULES=/t/crs go test -tags no_fs_access -parallel 4 ./test/e2e'
+
+  web:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - name: Interface - lint, types, tests, build and known vulnerabilities
+        run: |
+          docker run --rm -v "$PWD:/src:ro" "$NODE_IMAGE" sh -ec '
+            cp -R /src /w && cd /w/web
+            npm ci --no-audit && npm run check && npm test && npm run build && npm audit'
+
+  lint:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - run: docker run --rm -v "$PWD:/w" -w /w -e GOFLAGS=-buildvcs=false "$LINT_IMAGE" golangci-lint run ./...
+      - name: Semgrep CE (metrics off)
+        run: |
+          docker run --rm -v "$PWD:/w" -w /w "$SEMGREP_IMAGE" semgrep scan --metrics=off --error --config p/golang \
+            --config p/typescript --config p/react --config p/security-audit --config p/secrets --config p/dockerfile .
+      - run: docker run --rm -v "$PWD:/w" -w /w "$ACTIONLINT_IMAGE" -color
+      - run: shellcheck deploy/lxc/f12 deploy/lxc/*.sh scripts/*.sh test/lxc/*.sh test/upgrade/*.sh
+      - run: docker run --rm -i "$HADOLINT_IMAGE" hadolint --failure-threshold warning - < deploy/docker/Dockerfile
+      - run: >-
+          docker run --rm -v "$PWD/deploy/helm/f12:/chart" "$HELM_IMAGE" lint --strict /chart
+          --set database.url=postgres://f12@db/f12
+
+  secrets:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+      - name: gitleaks (every commit in the history)
+        run: docker run --rm -v "$PWD:/repo" -w /repo "$GITLEAKS_IMAGE" git --no-banner --redact --config .gitleaks.toml .
+      - name: Trivy on dependencies, configuration and secrets
+        run: |
+          docker run --rm -v "$PWD:/w" -w /w "$TRIVY_IMAGE" fs --quiet --exit-code 1 --helm-set database.url=postgres://f12@db/f12 \
+            --ignorefile .trivyignore.yaml --scanners vuln,misconfig,secret --secret-config trivy-secret.yaml --severity HIGH,CRITICAL .
+
+  container:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6
+        with:
+          go-version-file: go.mod
+      - name: Build the images, scan them, and test one container, two containers and several hosts
+        run: |
+          export TMPDIR="$RUNNER_TEMP"
+          test/upgrade/run.sh
+          for target in data-plane control-plane; do # data-plane is aio with another mode
+            docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v "$PWD/.trivyignore.yaml:/ignore.yaml:ro" "$TRIVY_IMAGE" image \
+              --quiet --exit-code 1 --ignorefile /ignore.yaml --scanners vuln,secret --severity HIGH,CRITICAL "f12-$target:upgrade-test"
+          done
+      - name: Install F12 from its package, as on Proxmox
+        run: |
+          scripts/release.sh "$RUNNER_TEMP/dist" amd64
+          go build -o "$RUNNER_TEMP/f12-release" ./cmd/f12-release
+          test/lxc/menus.sh
+          sudo test/lxc/run.sh "$RUNNER_TEMP/dist/f12_linux_amd64.tar.gz" "$RUNNER_TEMP/f12-release"
+
+  gate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    needs: [tests, web, lint, secrets, container]
+    if: always()
+    steps:
+      - name: Every check passed
+        env:
+          RESULTS: "${{ needs.tests.result }} ${{ needs.web.result }} ${{ needs.lint.result }} ${{ needs.secrets.result }} ${{ needs.container.result }}"
+        run: |
+          for result in $RESULTS; do
+            [ "$result" = success ] || { echo "::error::results: $RESULTS"; exit 1; }
+          done
+
+  images:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [gate]
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      matrix:
+        target: [aio, control-plane, data-plane]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Versions - 0.1.0 and 0.1, which the compose files use
+        id: version
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          version=${TAG#v}
+          [ "$version" = "$(cat VERSION)" ] || { echo "::error::the tag is $TAG, VERSION is $(cat VERSION)"; exit 1; }
+          echo "full=$version" >>"$GITHUB_OUTPUT"
+          echo "minor=${version%.*}" >>"$GITHUB_OUTPUT"
+      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7
+        with:
+          context: .
+          file: deploy/docker/Dockerfile
+          target: ${{ matrix.target }}
+          platforms: linux/amd64,linux/arm64
+          push: true
+          provenance: false
+          tags: |
+            ghcr.io/roobir/f12-${{ matrix.target }}:${{ steps.version.outputs.full }}
+            ghcr.io/roobir/f12-${{ matrix.target }}:${{ steps.version.outputs.minor }}
+          labels: |
+            org.opencontainers.image.source=https://github.com/roobir/f12
+            org.opencontainers.image.licenses=MIT
+            org.opencontainers.image.version=${{ steps.version.outputs.full }}
