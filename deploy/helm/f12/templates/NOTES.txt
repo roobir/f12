@@ -1,0 +1,14 @@
+1. Open the interface:
+
+   kubectl -n {{ .Release.Namespace }} port-forward service/{{ .Release.Name }}-control 8181
+   then https://localhost:8181 . The code for the first start is in the log:
+   kubectl -n {{ .Release.Namespace }} logs -l app.kubernetes.io/instance={{ .Release.Name }},app.kubernetes.io/component=control --tail=-1 | grep code
+
+2. Each proxy needs a code of its own. For each one choose Hosts > Add host, with this address:
+
+   {{ .Release.Name }}-control.{{ .Release.Namespace }}.svc
+
+   Save each code in a file named after the pod, and create the Secret from the files:
+   kubectl -n {{ .Release.Namespace }} create secret generic {{ .Values.joinSecretName }}{{ range $i := until (int .Values.proxy.replicas) }} --from-file={{ $.Release.Name }}-proxy-{{ $i }}{{ end }}
+
+   The proxies become ready about a minute later. More replicas need more codes.

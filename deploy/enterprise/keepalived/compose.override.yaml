@@ -1,0 +1,8 @@
+# Beside compose.data-plane.yaml on machines with Keepalived:
+#   docker compose -f compose.data-plane.yaml -f keepalived/compose.override.yaml up -d
+services:
+  f12:
+    environment:
+      F12_STOP_DELAY: 6s # keep serving until Keepalived has moved the address
+    ports:
+      - "127.0.0.1:8183:8183" # the health check, only for this machine

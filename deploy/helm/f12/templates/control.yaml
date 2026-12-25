@@ -1,0 +1,114 @@
+{{- $c := merge (dict "part" "control" "image" "control-plane" "settings" .Values.control) . }}
+{{- $name := include "f12.name" $c }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $name }}
+  labels: {{- include "f12.labels" $c | nindent 4 }}
+spec:
+  replicas: {{ .Values.control.replicas }}
+  strategy:
+    rollingUpdate: {maxSurge: 1, maxUnavailable: 0}
+  selector:
+    matchLabels: {{- include "f12.selector" $c | nindent 6 }}
+  template:
+    metadata:
+      labels: {{- include "f12.labels" $c | nindent 8 }}
+    spec:
+      serviceAccountName: {{ $name }}
+      terminationGracePeriodSeconds: 40
+      {{- include "f12.pod" $c | nindent 6 }}
+      containers:
+        - name: f12
+          {{- include "f12.container" $c | nindent 10 }}
+          env:
+            - name: F12_DATABASE_URL
+              value: {{ required "set database.url to a PostgreSQL database" .Values.database.url | quote }}
+            - {name: F12_DATABASE_PASSWORD_FILE, value: /run/secrets/f12/database-password}
+            - {name: F12_ENCRYPTION_KEY_FILE, value: /run/secrets/f12/encryption-key}
+            - {name: F12_DISABLE_SELF_UPDATE, value: "true"}
+            # The active one points this Service at itself.
+            - {name: F12_KUBERNETES_SERVICE, value: {{ $name }}}
+            - name: F12_POD_NAME
+              valueFrom: {fieldRef: {fieldPath: metadata.name}}
+            - name: F12_POD_IP
+              valueFrom: {fieldRef: {fieldPath: status.podIP}}
+          ports:
+            - {name: admin, containerPort: 8181}
+            - {name: hosts, containerPort: 8182}
+          # No liveness probe: the launcher inside restarts F12 by itself.
+          readinessProbe:
+            exec: {command: [/usr/local/bin/f12-launcher, health]}
+            periodSeconds: 10
+            timeoutSeconds: 5
+          volumeMounts:
+            - {name: data, mountPath: /data}
+            - {name: run, mountPath: /run/f12}
+            - {name: secrets, mountPath: /run/secrets/f12, readOnly: true}
+      volumes:
+        - name: data
+          emptyDir: {} # only firewall rules, which it can get again
+        - name: run
+          emptyDir: {medium: Memory}
+        - name: secrets
+          secret: {secretName: {{ .Values.secretName }}, defaultMode: 0440}
+---
+# Without a selector: waiting hosts are healthy too, so the active one keeps the EndpointSlice.
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $name }}
+  labels: {{- include "f12.labels" $c | nindent 4 }}
+  {{- with .Values.control.service.annotations }}
+  annotations: {{- toYaml . | nindent 4 }}
+  {{- end }}
+spec:
+  type: {{ .Values.control.service.type }}
+  ports:
+    - {name: admin, port: 8181}
+    - {name: hosts, port: 8182}
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: {{ $name }}
+  labels: {{- include "f12.labels" $c | nindent 4 }}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: {{ $name }}
+  labels: {{- include "f12.labels" $c | nindent 4 }}
+rules:
+  - apiGroups: [""]
+    resources: [services]
+    resourceNames: [{{ $name }}]
+    verbs: [get]
+  - apiGroups: [discovery.k8s.io]
+    resources: [endpointslices]
+    resourceNames: [{{ $name }}]
+    verbs: [patch]
+  - apiGroups: [discovery.k8s.io]
+    resources: [endpointslices, endpointslices/restricted] # OpenShift asks for the second one
+    verbs: [create] # Kubernetes cannot limit this to one name
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: {{ $name }}
+  labels: {{- include "f12.labels" $c | nindent 4 }}
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: Role, name: {{ $name }}}
+subjects:
+  - {kind: ServiceAccount, name: {{ $name }}, namespace: {{ .Release.Namespace }}}
+{{- if gt (int .Values.control.replicas) 1 }}
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: {{ $name }}
+  labels: {{- include "f12.labels" $c | nindent 4 }}
+spec:
+  maxUnavailable: 1
+  selector:
+    matchLabels: {{- include "f12.selector" $c | nindent 6 }}
+{{- end }}

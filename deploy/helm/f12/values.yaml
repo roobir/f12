@@ -1,0 +1,52 @@
+# Two Secrets are needed before the first installation; this chart never contains their contents.
+#
+# secretName: encryption-key (openssl rand -base64 32; keep a copy elsewhere), database-password and,
+# unless a public authority signed the database's certificate, database-ca.
+secretName: f12
+# joinSecretName: one code for each proxy, with the name of its pod as the key. See NOTES after installing.
+joinSecretName: f12-join
+
+database:
+  # PostgreSQL 14 or newer, without a password. Leave out sslrootcert if there is no database-ca.
+  url: "" # postgres://f12@db.example.com/f12?sslrootcert=/run/secrets/f12/database-ca
+
+image:
+  registry: ghcr.io/roobir
+  tag: "" # the version of the chart
+  pullPolicy: IfNotPresent
+  pullSecrets: [] # [{name: registry}]
+
+control: # settings and administration: one is active, the others wait
+  replicas: 2
+  service:
+    type: ClusterIP
+    annotations: {}
+  resources:
+    requests: {cpu: 100m, memory: 256Mi}
+    limits: {memory: 1Gi}
+  nodeSelector: {}
+  tolerations: []
+
+proxy: # traffic
+  replicas: 2
+  service:
+    type: LoadBalancer
+    annotations: {}
+    http3: true # needs a load balancer that takes TCP and UDP on one address
+    externalTrafficPolicy: Local # keeps the addresses of visitors; Cluster hides them
+  storage:
+    size: 1Gi # this host's identity and the firewall rules
+    className: ""
+  resources:
+    requests: {cpu: 250m, memory: 512Mi}
+    limits: {memory: 2Gi}
+  nodeSelector: {}
+  tolerations: []
+
+# OpenShift chooses the user itself: set runAsUser, runAsGroup and fsGroup to null there.
+podSecurityContext:
+  runAsNonRoot: true
+  runAsUser: 65532
+  runAsGroup: 65532
+  fsGroup: 65532
+  seccompProfile: {type: RuntimeDefault}

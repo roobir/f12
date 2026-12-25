@@ -1,0 +1,76 @@
+#!/bin/bash
+# Tests the menus of deploy/lxc/f12-lxc.sh: test/lxc/menus.sh [SCRIPT]
+# Each run answers the menus and cancels at the last question, so nothing is created. It needs python3,
+# which gives the script a terminal, and bash 4.3 or later. It needs no root and no Proxmox.
+set -euo pipefail
+cd "$(dirname "$0")/../.."
+script=$(realpath "${1:-deploy/lxc/f12-lxc.sh}")
+FAKE=$(mktemp -d)
+export FAKE PATH="$FAKE/bin:$PATH"
+trap 'rm -rf "$FAKE"' EXIT
+mkdir "$FAKE/bin"
+for name in pct pvesh pveam pvesm qm ip; do install -m 0755 test/lxc/proxmox.sh "$FAKE/bin/$name"; done
+printf '#!/bin/sh\necho 0\n' >"$FAKE/bin/id"
+# Stands in for whiptail: writes down each window and gives the next answer, or cancels when none is left.
+cat >"$FAKE/bin/whiptail" <<'WHIPTAIL'
+#!/bin/bash
+printf '%s\n' "$*" >>"$FAKE/screens"
+read -r answer <"$FAKE/answers" || exit 1
+sed 1d "$FAKE/answers" >"$FAKE/rest" && mv "$FAKE/rest" "$FAKE/answers"
+printf '%s' "$answer" >&2
+WHIPTAIL
+chmod 755 "$FAKE/bin/id" "$FAKE/bin/whiptail"
+
+wrong() {
+	echo "FAIL  $*"
+	cat "$FAKE/screens" "$FAKE/out"
+	exit 1
+}
+# menus "OPTIONS" ANSWER...: goes through the menus. Storage, templates and bridge are asked every time.
+menus() {
+	local -a options
+	read -r -a options <<<"$1"
+	shift
+	: >"$FAKE/screens"
+	printf '%s\n' "$@" >"$FAKE/answers"
+	if python3 -c 'import os, pty, sys; sys.exit(os.WEXITSTATUS(pty.spawn(sys.argv[1:])))' \
+		bash "$script" --package "$script" ${options[@]+"${options[@]}"} >"$FAKE/out" </dev/null; then wrong "it was not cancelled"; fi
+	grep -q "nothing was created" "$FAKE/out" || wrong "no reason given"
+	if grep -q '^pct create' "$FAKE/calls"; then wrong "a container was created"; fi
+}
+shows() { grep -qF -- "$1" "$FAKE/screens" || wrong "expected \"$1\""; }
+hides() { if grep -qF -- "$1" "$FAKE/screens"; then wrong "did not expect \"$1\""; fi; }
+
+menus "" solo quick local local vmbr1
+shows "Create this container?"
+shows "Runs       everything: settings and traffic"
+shows "Shared     none"
+hides "Shared address of the pair"
+echo "ok    one container is not asked for a shared address"
+
+menus "" first quick local local vmbr1 "" none 192.0.2.20
+[ "$(grep -c 'a pair needs an address' "$FAKE/screens")" = 2 ] || wrong "a pair without an address"
+shows "Runs       everything: settings and traffic"
+shows "Shared     192.0.2.20, with the other container of the pair"
+echo "ok    the first of a pair needs a shared address"
+
+menus "" first own 120 f12 2 2048 8 local local vmbr1 none fixed 192.0.2.10/24 192.0.2.1 192.0.2.10 192.0.2.1 192.0.2.20
+[ "$(grep -c 'of this container or of the gateway' "$FAKE/screens")" = 2 ] || wrong "an address that is taken"
+shows "Address    192.0.2.10/24 through 192.0.2.1"
+echo "ok    the shared address is another one than those of the container and the gateway"
+
+menus "" second quick local local vmbr1 192.0.2.20 f12join_test
+shows "Enter the same one as for the first container"
+shows "Join code"
+shows "Runs       traffic only, joins a control host"
+echo "ok    the second of a pair needs the address and a join code"
+
+menus "" proxy quick local local vmbr1 f12join_test
+hides "Shared address of the pair"
+menus "" control quick local local vmbr1
+shows "Runs       settings only, no traffic"
+hides "Shared address of the pair"
+menus "--role aio --shared 192.0.2.20" quick local local vmbr1
+hides "What do you want to set up?"
+shows "Shared     192.0.2.20"
+echo "ok    extra proxy, settings only, and options instead of menus"

@@ -1,0 +1,5 @@
+#!/bin/bash
+# Whether this host wants visitors; Keepalived asks every second. Bash alone is enough for this.
+exec 3<>/dev/tcp/127.0.0.1/8183 || exit 1
+printf 'GET /health HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n' >&3
+read -r -t 1 _ status _ <&3 && [ "$status" = 200 ]

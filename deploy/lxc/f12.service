@@ -1,0 +1,34 @@
+# F12 without a container: the launcher runs f12 and Envoy, as in the image.
+[Unit]
+Description=F12 reverse proxy
+Wants=network-online.target
+After=network-online.target f12-ports.service
+
+[Service]
+User=f12
+EnvironmentFile=/etc/f12/f12.env
+ExecStart=/opt/f12/current/bin/f12-launcher run
+Restart=always
+RestartSec=2
+# f12 stops first, then Envoy lets open requests finish. Only the launcher gets the signal.
+KillMode=mixed
+TimeoutStopSec=40
+LimitNOFILE=1048576
+StateDirectory=f12
+StateDirectoryMode=0700
+RuntimeDirectory=f12
+RuntimeDirectoryMode=0700
+UMask=0077
+
+# What the container image gets from Docker: no rights, and nothing to write to except its data.
+CapabilityBoundingSet=
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK
+
+[Install]
+WantedBy=multi-user.target

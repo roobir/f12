@@ -1,0 +1,8 @@
+.git
+demo
+docs
+test
+web/node_modules
+**/*_test.go
+**/testdata
+web/dist

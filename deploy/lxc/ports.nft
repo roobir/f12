@@ -1,0 +1,19 @@
+# What "80:8080" and "443:8443" are in a compose file. Every F12 host listens on the same ports,
+# because the control host sends all of them the same settings. Backends still see who visits.
+# The first two lines make loading this file again replace the table.
+table inet f12
+delete table inet f12
+table inet f12 {
+	chain arriving {
+		type nat hook prerouting priority dstnat
+		tcp dport 80 redirect to :8080
+		tcp dport 443 redirect to :8443
+		udp dport 443 redirect to :8443 # HTTP/3
+	}
+	chain local {
+		type nat hook output priority dstnat
+		oifname "lo" tcp dport 80 redirect to :8080
+		oifname "lo" tcp dport 443 redirect to :8443
+		oifname "lo" udp dport 443 redirect to :8443
+	}
+}

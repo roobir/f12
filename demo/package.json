@@ -1,0 +1,8 @@
+{
+  "name": "f12-demo",
+  "private": true,
+  "type": "module",
+  "description": "Records the tour in the README (docs/media/*.gif) with real F12 containers and invented apps. Not part of any image.",
+  "scripts": { "record": "node record.mjs" },
+  "devDependencies": { "playwright": "1.65.2" }
+}

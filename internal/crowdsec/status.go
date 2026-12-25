@@ -1,0 +1,55 @@
+package crowdsec
+
+// How the connection is doing.
+
+import (
+	"log/slog"
+	"time"
+)
+
+// alertAfter leaves out short breaks, such as an update of CrowdSec.
+const alertAfter = time.Minute
+
+// Status is what the administrator sees.
+type Status struct {
+	On        bool   `json:"on"`
+	Connected bool   `json:"connected"`
+	Addresses int    `json:"addresses"` // blocked addresses and ranges
+	LastNews  int64  `json:"lastNews"`  // when the server last answered; 0 = never
+	Problem   string `json:"problem,omitempty"`
+	// Alert says that the problem has lasted for a while.
+	Alert bool `json:"alert"`
+}
+
+// Status describes the connection.
+func (s *Service) Status() Status {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	out := s.status
+	out.Alert = out.Problem != "" && time.Since(s.failed) > alertAfter
+	return out
+}
+
+func (s *Service) set(change func(*Status)) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	change(&s.status)
+}
+
+func (s *Service) note(err error) {
+	addresses := len(s.list().Ranges(time.Now()))
+	s.set(func(st *Status) {
+		if err != nil && st.Problem == "" {
+			s.failed = time.Now()
+			slog.Warn("no news from CrowdSec; sites stay open and known blocks stay until they end", "err", err)
+		} else if err == nil && !st.Connected {
+			slog.Info("connected to CrowdSec", "blocked", addresses)
+		}
+		st.On, st.Connected, st.Problem, st.Addresses = true, err == nil, "", addresses
+		if err != nil {
+			st.Problem = err.Error()
+		} else {
+			st.LastNews = time.Now().Unix()
+		}
+	})
+}

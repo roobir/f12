@@ -1,0 +1,51 @@
+# F12 on one host in two containers: settings and administration in one, traffic in the other.
+# The proxy joins by itself. An all-in-one installation moves here by reusing its data volume.
+#   docker compose up -d && docker compose logs control | grep code
+# Then open https://<this host>:8181 and enter the code.
+x-f12: &f12
+  restart: unless-stopped
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  stop_grace_period: 40s
+  tmpfs: ["/run/f12:mode=0700,uid=65532,gid=65532"]
+services:
+  control:
+    <<: *f12
+    image: ghcr.io/roobir/f12-control-plane:0.1
+    environment:
+      F12_JOIN_DIR: /join
+      F12_JOIN_ADDRESS: control
+    ports:
+      - "8181:8181" # administration; do not forward this port on your router
+      # - "8182:8182" # only if further hosts get their settings from this one
+    volumes: ["f12-data:/data", "f12-join:/join"]
+  proxy:
+    <<: *f12
+    image: ghcr.io/roobir/f12-data-plane:0.1
+    environment:
+      F12_JOIN_CODE_FILE: /join/code
+    ports:
+      - "80:8080"
+      - "443:8443/tcp"
+      - "443:8443/udp" # HTTP/3
+    volumes: ["f12-host:/data", "f12-join:/join:ro"]
+  # Addresses that attack others, for the CrowdSec page of F12. Only started on request:
+  #   docker compose --profile crowdsec up -d
+  #   docker compose exec crowdsec cscli bouncers add f12
+  crowdsec:
+    image: crowdsecurity/crowdsec:v1.8.3
+    profiles: [crowdsec]
+    restart: unless-stopped
+    security_opt: ["no-new-privileges:true"]
+    environment:
+      # It reads no logs here, but without detection rules it never fetches the community list.
+      COLLECTIONS: "crowdsecurity/base-http-scenarios"
+      USE_WAL: "true" # it stays responsive while it stores the list
+    volumes: ["crowdsec-config:/etc/crowdsec", "crowdsec-data:/var/lib/crowdsec/data"]
+volumes:
+  crowdsec-config:
+  crowdsec-data:
+  f12-data: # everything worth a backup
+  f12-host: # the proxy's identity; it joins again if this is lost
+  f12-join: # one-time codes from control to proxy

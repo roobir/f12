@@ -1,0 +1,4 @@
+# Public Ed25519 keys that may sign F12 releases, one per line: the current one, then the spare.
+# The private halves are offline with the owner (see docs/releasing.md).
+6y7sFoAbY6zhJUfwneTWltYWaVMlXfUvBkXXXAtU3+A=
+2zn+R9Gf2Kr9t+OHa2BdO8FETmvlXg59r5mLCGQkgzM=
