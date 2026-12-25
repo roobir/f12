@@ -13,6 +13,8 @@ function visit(app, path, from, form) {
   const body = form && new URLSearchParams(form).toString();
   const headers = { host: hostOf(app), 'x-forwarded-for': from, accept: 'text/html', 'user-agent': 'Mozilla/5.0 (X11; Linux x86_64) Firefox/140.0' };
   if (body) Object.assign(headers, { 'content-type': 'application/x-www-form-urlencoded', 'content-length': Buffer.byteLength(body) });
+  // The certificate of the invented sites is made by start.sh.
+  // nosemgrep: bypass-tls-verification
   const request = https.request({ host: proxy, port: 8443, servername: hostOf(app), rejectUnauthorized: false, agent: agents[proxy],
     method: body ? 'POST' : 'GET', path, headers, timeout: 5000 }, (response) => response.resume());
   request.on('timeout', () => request.destroy()).on('error', () => {}); // a proxy that restarts is part of the demo
