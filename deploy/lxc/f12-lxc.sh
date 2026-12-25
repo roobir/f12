@@ -381,6 +381,7 @@ install_package() {
 	case $role in control) mode=control-plane ;; proxy) mode=data-plane ;; esac
 	say "Installing F12"
 	pct push "$ctid" "$package" /root/f12.tar.gz
+	# shellcheck disable=SC2016 # the shell in the container fills these in
 	pct exec "$ctid" -- sh -c 'set -e
 		rm -rf /root/f12-package && mkdir /root/f12-package
 		trap "rm -rf /root/f12-package /root/f12.tar.gz" EXIT
