@@ -43,6 +43,7 @@ chmod 755 "$work/systemctl"
 on() { # HOST COMMAND...: runs it on that host
 	local host=$1
 	shift
+	# shellcheck disable=SC2016 # the shell of that host fills these in
 	ip netns exec "f12-$host" env HOST_DIR="$work/$host" PATH="$work:$PATH" unshare -m bash -c '
 		mount --bind "$HOST_DIR/opt" /opt && mkdir -p /etc/keepalived && mount --bind "$HOST_DIR/etc" /etc/f12 &&
 		mount --bind "$HOST_DIR/keepalived" /etc/keepalived && exec "$@"' on "$@"
