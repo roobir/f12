@@ -40,3 +40,15 @@ func (c *Controller) setFilter(rules waf.Installation) {
 
 // CanFilter reports whether sites can be protected from attacks here.
 func (c *Controller) CanFilter() bool { return c.filter().Available() }
+
+func (c *Controller) reports() bool {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.requests
+}
+
+func (c *Controller) setReports(on bool) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.requests = on
+}

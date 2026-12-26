@@ -18,8 +18,10 @@ export function Meters({ draft }: { draft: Draft }) {
   const blocked = counts?.reduce((sum, c) => sum + c.blocked, 0);
   const serving = draft.sites.filter((s) => s.body.enabled && !s.body.maintenance);
   const members = new Map(serving.flatMap((s) => pathOf(s.body, draft, live).members.map((m) => [m.name, m.state])));
-  const healthy = [...members.values()].filter((state) => state === "healthy").length;
-  const broken = [...members.values()].some((state) => state === "failed");
+  const checked = [...members.values()].filter((state) => state !== "unchecked");
+  const healthy = checked.filter((state) => state === "healthy").length;
+  const broken = checked.includes("failed");
+  const answer = checked.length > 0 ? `${healthy} of ${checked.length}` : "Not checked";
   return (
     <section aria-label="Figures" className="frame grid grid-cols-2 overflow-hidden @2xl:grid-cols-3 @4xl:grid-cols-6">
       <Meter to="/sites" name="Requests/s" value={now ? short(now.requests) : "-"} />
@@ -30,12 +32,7 @@ export function Meters({ draft }: { draft: Draft }) {
         tone={now && now.errors > 0 ? "bad" : "plain"}
       />
       <Meter to="/sites" name="Response" value={now && now.requests > 0 ? `${Math.round(now.millis)} ms` : "-"} />
-      <Meter
-        to="/pools"
-        name="Servers that answer"
-        value={live ? `${healthy} of ${members.size}` : "-"}
-        tone={broken ? "bad" : "plain"}
-      />
+      <Meter to="/pools" name="Servers that answer" value={live ? answer : "-"} tone={broken ? "bad" : "plain"} />
       <Meter to="/attacks" name="Blocked, 24 hours" value={blocked === undefined ? "-" : short(blocked)} />
       <NextExpiry />
     </section>

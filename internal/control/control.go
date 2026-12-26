@@ -28,6 +28,7 @@ type Options struct {
 	Blocklist  string           // see package blocklist
 	Roots      string           // see package roots
 	WAF        waf.Installation // at the start; UseRules changes it
+	Requests   bool             // hosts report each request; at the start, UseRequests changes it
 }
 
 // Fleet is the other hosts; see package hosts.
@@ -52,15 +53,16 @@ type Controller struct {
 
 	changing sync.Mutex // held for the length of a change, which can take seconds
 
-	mu      sync.Mutex // guards the fields below, for a moment only
-	rules   waf.Installation
-	active  *store.Snapshot
-	message string // last problem while applying, for the status page
+	mu       sync.Mutex // guards the fields below, for a moment only
+	requests bool
+	rules    waf.Installation
+	active   *store.Snapshot
+	message  string // last problem while applying, for the status page
 }
 
 // New creates a controller; call Restore before serving.
 func New(s *store.Store, x *xds.Server, fleet Fleet, opt Options) *Controller {
-	return &Controller{store: s, xds: x, fleet: fleet, resolver: resolver.New(), opt: opt, rules: opt.WAF, Changed: func() {}}
+	return &Controller{store: s, xds: x, fleet: fleet, resolver: resolver.New(), opt: opt, rules: opt.WAF, requests: opt.Requests, Changed: func() {}}
 }
 
 const (

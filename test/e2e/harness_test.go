@@ -13,8 +13,7 @@ import (
 	"testing"
 	"time"
 
-	"google.golang.org/grpc"
-
+	"github.com/roobir/f12/internal/access"
 	"github.com/roobir/f12/internal/blocklist"
 	"github.com/roobir/f12/internal/control"
 	"github.com/roobir/f12/internal/engine"
@@ -23,7 +22,6 @@ import (
 	"github.com/roobir/f12/internal/rules"
 	"github.com/roobir/f12/internal/secrets"
 	"github.com/roobir/f12/internal/store"
-	"github.com/roobir/f12/internal/xds"
 )
 
 type rig struct {
@@ -36,7 +34,8 @@ type rig struct {
 	rules       *rules.Service
 	key         ed25519.PrivateKey // signs rule packs
 	http, https int
-	hosts       int // port for other hosts; 0 when Envoy runs beside the control plane
+	requests    access.Buffer // what this Envoy reports
+	hosts       int           // port for other hosts; 0 when Envoy runs beside the control plane
 	controlDown func()
 }
 
@@ -112,8 +111,7 @@ func (r *rig) controlUp() {
 		r.t.Fatal(err)
 	}
 	ctx, cancel := context.WithCancel(context.Background())
-	x, g := xds.New(), grpc.NewServer()
-	x.Register(context.Background(), g)
+	x, g := r.serve(ctx)
 	if r.fleet, err = hosts.New(ctx, r.store); err != nil {
 		r.t.Fatal(err)
 	}

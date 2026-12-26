@@ -26,6 +26,7 @@ type Store struct {
 	db     *database
 	events *database // see attacks.go
 	box    *secrets.Box
+	dir    string // for copies; empty with PostgreSQL
 }
 
 // File is the name of the SQLite database in the data directory.
@@ -39,7 +40,7 @@ func Open(ctx context.Context, dir string, box *secrets.Box) (*Store, error) {
 	if err != nil {
 		return nil, err
 	}
-	s := &Store{db: &database{DB: db}, box: box}
+	s := &Store{db: &database{DB: db}, box: box, dir: dir}
 	if err := s.prepare(ctx, dir); err != nil {
 		return nil, errors.Join(fmt.Errorf("open database: %w", err), db.Close())
 	}

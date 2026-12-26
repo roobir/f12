@@ -4,6 +4,7 @@ import { Link } from "wouter";
 import { call } from "@/api/client";
 import { useAction, useMe, useStatus } from "@/api/queries";
 import { Failure } from "@/components/form";
+import { HostVersions } from "@/components/host-versions";
 import { Card, Loading, Page } from "@/components/layout";
 import { PasswordForm } from "@/components/password-form";
 import { SecondFactor } from "@/components/second-factor";
@@ -16,9 +17,12 @@ import { useAllowed } from "@/lib/roles";
 
 export const System = () => (
   <Page title="System">
-    <div className="grid items-start gap-5 lg:grid-cols-2">
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-5 lg:grid-cols-2">
       <Updates />
-      <Engine />
+      <div className="grid content-start gap-5">
+        <Engine />
+        <HostVersions />
+      </div>
     </div>
     <TrafficSettings />
     <OwnAccount />
@@ -75,7 +79,7 @@ function QuickLinks() {
   const { data: me } = useMe();
   if (me?.role !== "admin" || me.view !== "quick") return null;
   return (
-    <div className="grid items-start gap-5 lg:grid-cols-2">
+    <div className="grid gap-5 @3xl:grid-cols-3">
       <Card title="Users">
         <p className="mb-4 text-muted">Give other people their own account and decide what they may do.</p>
         <Button asChild>

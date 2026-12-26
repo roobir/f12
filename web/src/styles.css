@@ -117,3 +117,25 @@
     transition: none !important;
   }
 }
+
+/* A report that is open is all that gets printed, dark on white. */
+@media print {
+  body:has(.print-this) {
+    --canvas: #fff;
+    --card: #fff;
+    --panel: #f4f5f7;
+    --input: #e4e7ec;
+    --border: #cfd4dc;
+    --text: #14171c;
+    --muted: #4d5562;
+    background: #fff;
+    color: var(--text);
+    print-color-adjust: exact;
+  }
+  body:has(.print-this) > :not(:has(.print-this)) {
+    display: none;
+  }
+  [role="dialog"]:has(.print-this) button {
+    display: none;
+  }
+}

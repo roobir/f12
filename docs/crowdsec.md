@@ -13,6 +13,8 @@ list and answers those addresses with "access denied" on every site, before anyt
 
 Good to know:
 
+- **The first list** can take a few hours after CrowdSec is installed, as its shared list comes later. F12 writes an event if there is
+  still no address after a day.
 - **If CrowdSec is away**, sites stay open. Known blocks stay until they end, and F12 shows a warning after a minute.
 - **Every host blocks for itself**, also while the control host is away or F12 restarts. Only the control host talks to
   CrowdSec.

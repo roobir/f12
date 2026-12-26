@@ -2,6 +2,8 @@
 import { expect, test } from "vitest";
 import type { Stored } from "@/api/model";
 import type { Draft } from "@/api/queries";
+import { create } from "./defaults";
+import { checkAll } from "./health-check";
 import { covers, wildcardFor } from "./hosts";
 import { formatTarget, fromObjects, parseTarget, type QuickSite, suggestsRewrite, toObjects } from "./quick";
 
@@ -34,7 +36,7 @@ function draftOf(objects: Stored[]): Draft {
 function saved(input: QuickSite): Draft {
   const target = parseTarget(input.target);
   if (!target) throw new Error("bad target");
-  return draftOf(toObjects(input, target).save);
+  return draftOf(toObjects(input, target, []).save);
 }
 
 test.each([
@@ -84,9 +86,27 @@ test("switching the rewrite off removes its object and keeps the others", () => 
   const quick = draft.sites[0] && fromObjects(draft.sites[0], draft);
   const target = parseTarget(form.target);
   if (!quick || !target) throw new Error("not a quick site");
-  const { save, remove } = toObjects({ ...form, rewrite: false }, target, quick.parts);
+  const { save, remove } = toObjects({ ...form, rewrite: false }, target, [], quick.parts);
   expect(remove).toEqual([quick.parts.rewrite]);
   expect(save.map((o) => o.id)).toEqual([quick.parts.pool.id, quick.parts.site.id]);
+});
+
+test("a new pool is checked, and all share one check", () => {
+  const draft = saved(form);
+  expect(draft.monitors.map((m) => m.body.kind)).toEqual(["tcp"]);
+  expect(draft.pools[0]?.body.monitorId).toBe(draft.monitors[0]?.id);
+  const target = parseTarget("http://192.0.2.1");
+  const next = target && toObjects({ ...form, host: "two.example.com" }, target, draft.monitors);
+  expect(next?.save.filter((o) => o.kind === "monitors")).toEqual([]);
+});
+
+test("pools without a check get one, the others keep theirs", () => {
+  const draft = saved(form);
+  const bare = create("pools", { name: "bare" });
+  draft.pools.push(bare);
+  expect(checkAll(draft).map((o) => o.id)).toEqual([bare.id]);
+  draft.monitors = [];
+  expect(checkAll(draft).map((o) => o.kind)).toEqual(["monitors", "pools"]);
 });
 
 test("leaves sites with more settings to the full editor", () => {

@@ -44,18 +44,9 @@ func (s *Server) newRequest(r *http.Request) (string, any, error) {
 	if err := decode(r, &in); err != nil {
 		return "", nil, err
 	}
-	names := []string{}
-	for _, n := range in.Names {
-		n = strings.ToLower(strings.TrimSpace(n))
-		if !model.ValidHost(n) {
-			return "", nil, httpError{http.StatusUnprocessableEntity, "\"" + n + "\" is not a hostname"}
-		}
-		if !slices.Contains(names, n) {
-			names = append(names, n)
-		}
-	}
-	if len(names) > maxNames {
-		return "", nil, httpError{http.StatusUnprocessableEntity, "enter between 1 and 100 hostnames"}
+	names, err := certs.CleanNames(in.Names)
+	if err != nil {
+		return "", nil, httpError{http.StatusUnprocessableEntity, err.Error()}
 	}
 	c := store.Certificate{ID: uuid.NewString(), Names: names, Source: store.SourceRequest, Status: store.CertPending}
 	return s.ask(r, c, in.Kind, names, in.Subject)
@@ -67,8 +58,8 @@ func (s *Server) renewByRequest(r *http.Request) (string, any, error) {
 	if err != nil {
 		return "", nil, err
 	}
-	if c.Source == store.SourceACME || c.Chain == "" {
-		return "", nil, httpError{http.StatusConflict, "only a certificate that F12 did not order itself can be renewed this way"}
+	if (c.Source != store.SourceImport && c.Source != store.SourceRequest) || c.Chain == "" {
+		return "", nil, httpError{http.StatusConflict, "only a certificate that F12 did not order or sign itself can be renewed this way"}
 	}
 	if c.Requested {
 		return "", nil, httpError{http.StatusConflict, "there already is an open request for this certificate"}
@@ -121,12 +112,12 @@ func (s *Server) completeRequest(r *http.Request) (string, any, error) {
 		return "", nil, httpError{http.StatusUnprocessableEntity, err.Error()}
 	}
 	for _, n := range request.Names {
-		if !slices.ContainsFunc(pair.Leaf.DNSNames, func(have string) bool { return model.CertCovers(have, n) }) {
+		if !slices.ContainsFunc(certs.Names(pair.Leaf), func(have string) bool { return model.CertCovers(have, n) }) {
 			return "", nil, httpError{http.StatusUnprocessableEntity, "the certificate is not valid for " + n + ", which was in the request"}
 		}
 	}
 	c := *old
-	c.Names, c.Status, c.NotAfter, c.Chain, c.LastError = pair.Leaf.DNSNames, store.CertReady, pair.Leaf.NotAfter.Unix(), string(pair.Chain), ""
+	c.Names, c.Status, c.NotAfter, c.Chain, c.LastError = certs.Names(pair.Leaf), store.CertReady, pair.Leaf.NotAfter.Unix(), string(pair.Chain), ""
 	var oldKey []byte
 	if old.Chain != "" {
 		if oldKey, err = s.Store.Secret(ctx, store.KeySecret(id)); err != nil {

@@ -4,12 +4,19 @@ import https from 'node:https';
 import { apps, hostOf, pick, sleep } from './world.mjs';
 
 const proxies = ['edge-1', 'edge-2'];
+
+// As a load balancer does, the visitors leave out a proxy whose health check fails.
+const serving = new Set(proxies);
+const check = (name) => fetch(`http://${name}:8183/health`, { signal: AbortSignal.timeout(900) }).then((r) => r.ok, () => false);
+setInterval(() => {
+  for (const name of proxies) check(name).then((ok) => (ok ? serving.add(name) : serving.delete(name)));
+}, 1000);
 const agents = Object.fromEntries(proxies.map((name) => [name, new https.Agent({ keepAlive: true, maxSockets: 60 })]));
 const people = Array.from({ length: 60 }, (_, i) => `198.51.100.${i + 20}`);
 const strangers = ['203.0.113.77', '203.0.113.141', '203.0.113.9'];
 
 function visit(app, path, from, form) {
-  const proxy = pick(proxies);
+  const proxy = pick(serving.size > 0 ? [...serving] : proxies);
   const body = form && new URLSearchParams(form).toString();
   const headers = { host: hostOf(app), 'x-forwarded-for': from, accept: 'text/html', 'user-agent': 'Mozilla/5.0 (X11; Linux x86_64) Firefox/140.0' };
   if (body) Object.assign(headers, { 'content-type': 'application/x-www-form-urlencoded', 'content-length': Buffer.byteLength(body) });

@@ -65,6 +65,11 @@ func try(s model.Site, p model.WAFProfile, f Filter) error {
 	if err != nil {
 		return err
 	}
+	return Unload(w)
+}
+
+// Unload frees what Load has built.
+func Unload(w coraza.WAF) error {
 	if c, ok := w.(experimental.WAFCloser); ok {
 		return c.Close()
 	}

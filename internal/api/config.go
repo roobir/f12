@@ -3,11 +3,14 @@ package api
 // Editing the draft, publishing it and going back to an earlier version.
 
 import (
+	"errors"
 	"net/http"
 	"strconv"
 
 	"github.com/roobir/f12/internal/auth"
+	"github.com/roobir/f12/internal/hosts"
 	"github.com/roobir/f12/internal/store"
+	"github.com/roobir/f12/internal/xds"
 )
 
 const historyLength = 100
@@ -74,6 +77,7 @@ func (s *Server) publish(r *http.Request) (string, any, error) {
 	}
 	snap, err := s.Control.Commit(r.Context(), currentUser(r).Name, in.Comment)
 	if err != nil {
+		s.refused(r, err)
 		return "", nil, err
 	}
 	return version(snap.Seq), snap, nil
@@ -85,5 +89,15 @@ func (s *Server) rollback(r *http.Request) (string, any, error) {
 		return "", nil, httpError{http.StatusBadRequest, "choose a version from the list"}
 	}
 	snap, err := s.Control.Rollback(r.Context(), seq, currentUser(r).Name)
+	s.refused(r, err)
 	return version(seq), snap, err
+}
+
+// refused notes settings that a proxy did not accept, or that failed on the first host. What F12 itself finds
+// wrong before that only concerns the person who publishes.
+func (s *Server) refused(r *http.Request, err error) {
+	if errors.Is(err, xds.ErrRejected) || errors.Is(err, hosts.ErrHeldBack) {
+		s.Store.AddNews(r.Context(), store.Incident{Code: "SETTINGS_REFUSED", Kind: "settings", Name: "New settings",
+			Message: "New settings from " + currentUser(r).Name + " were not published, and the ones before stay: " + err.Error()})
+	}
 }

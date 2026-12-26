@@ -113,6 +113,8 @@ func TestConditions(t *testing.T) {
 		"no engine expected": {view{}, nil},
 		"one server":         {view{config: config, sample: members(live.Healthy, live.Failed)}, []string{"SERVER_DOWN/warning", "ERROR_RATE_HIGH/warning"}},
 		"no server":          {view{config: config, sample: members(live.Failed)}, []string{"SERVER_DOWN/warning", "SITE_DOWN/critical", "ERROR_RATE_HIGH/warning"}},
+		"not checked":        {view{config: config, sample: members(live.Failed, live.Unchecked)}, []string{"SERVER_DOWN/warning", "ERROR_RATE_HIGH/warning"}},
+		"only errors":        {view{config: config, sample: live.Sample{Engine: true, Sites: map[string]live.Site{"s": {Failing: true}}}}, []string{"SITE_DOWN/critical"}},
 		"attacks": {view{config: config, sample: up, attacks: []store.AttackCount{{Site: "s", Blocked: 150, Learned: 50}, {Site: "gone", Blocked: 900}}},
 			[]string{"ATTACK_WAVE/warning"}},
 		"hosts": {view{sample: up, hosts: []hosts.View{{}, {Online: true}, {Online: true, EngineUp: true, State: hosts.Rejected}, {Online: true, EngineUp: true}}},

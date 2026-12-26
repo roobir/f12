@@ -57,14 +57,18 @@ test("a host that joined is news, not a solved problem", async () => {
   };
   open("/events", { "GET events": { body: [{ ...joined, endedAt: joined.startedAt }] } });
   expect((await screen.findByRole("link", { name: "edge joined." })).getAttribute("href")).toBe("/hosts");
-  expect(screen.getAllByText("News").length).toBe(2); // the choice of severities, and this
+  expect(screen.getAllByText("News").length).toBe(2); // the choice, and this
   expect(screen.queryByText("Solved")).toBeNull();
 });
 
 test("the log is searched, and keeps its filter in the address", async () => {
-  open("/events", { "GET events": { body: [down, disk] } });
+  open("/events", {
+    "GET events": { body: [down, disk] },
+    "GET events?news=false": { body: [down, disk] },
+  });
   expect(await screen.findByText("Solved")).toBeTruthy();
-  await userEvent.selectOptions(screen.getByLabelText("State"), "open");
+  await userEvent.selectOptions(screen.getByLabelText("Show"), "open");
+  expect(await screen.findByText(down.message)).toBeTruthy();
   expect(screen.queryByText(disk.message)).toBeNull();
   expect(screen.getByText("5 min so far")).toBeTruthy();
   expect(window.location.search).toBe("?show=open");

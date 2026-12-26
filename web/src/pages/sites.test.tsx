@@ -51,7 +51,8 @@ test("a pool added from a new site is chosen, and the site is not saved yet", as
   await userEvent.click(screen.getByRole("button", { name: "Add pool" }));
   await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   expect(sent.length).toBe(1);
-  const [pool] = (sent[0]?.body ?? []) as Stored<"pools">[];
+  const [check, pool] = (sent[0]?.body ?? []) as [Stored<"monitors">, Stored<"pools">];
+  expect(pool.body.monitorId).toBe(check.id);
   expect(pool?.body.name).toBe("photos");
   expect(pool?.body.members[0]).toMatchObject({ address: "10.0.0.5", port: 8006 });
   expect(pool?.body.upstreamTls).toEqual({ enabled: true, verify: false });

@@ -104,6 +104,13 @@ func without(list, other []int) []int {
 
 func TestCoreRuleSetRegression(t *testing.T) {
 	cases := ftwCases(t)
+	if testing.Short() { // with the race detector: it needs parallel requests, not every request, and is 17 times slower
+		few := cases[:0]
+		for i := 0; i < len(cases); i += 20 {
+			few = append(few, cases[i])
+		}
+		cases = few
+	}
 	directives := strictest + "\n" + Directives(site(model.WAFLearn), model.WAFProfile{Paranoia: 4, Threshold: 5, BodyKB: 512}, rules(t))
 	// Coraza's own writer takes the target for the name of a file.
 	own := strings.NewReplacer("SecAuditLogType f12", "", "SecAuditLog "+attack.Target("", "s", ""), "SecAuditLog "+os.DevNull)

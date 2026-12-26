@@ -2,7 +2,7 @@
 # ci: tests every change, and publishes the images of a release.
 #   pull request   tests, web, lint, secrets and container, all feeding "gate", the one check to
 #                  require in branch protection.
-#   tag vX.Y.Z     the same checks, then the three images for amd64 and arm64 on ghcr.io.
+#   tag vX.Y.Z     the same checks, unless this commit passed them on main; then the three images for amd64 and arm64 on ghcr.io.
 # The programs and packages of a release are built and signed elsewhere: the release key must never
 # be available here (docs/releasing.md).
 name: ci
@@ -35,37 +35,84 @@ env:
   ENVOY_IMAGE: docker.io/envoyproxy/envoy:distroless-v1.40.2
 
 jobs:
-  tests:
+  # A tag on a commit that passed on main needs no second round.
+  known:
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 5
+    permissions:
+      actions: read
+    outputs:
+      tested: ${{ steps.look.outputs.tested }}
+    steps:
+      - id: look
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          passed=0
+          case $GITHUB_REF in refs/tags/*)
+            passed=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?head_sha=$GITHUB_SHA&branch=main&event=push&status=success" --jq .total_count) ;;
+          esac
+          [ "$passed" -eq 0 ] && tested=false || tested=true
+          echo "tested=$tested" | tee -a "$GITHUB_OUTPUT"
+
+  tests:
+    needs: known
+    if: needs.known.outputs.tested != 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [unit, database, envoy]
+    env:
+      GO_CACHE: /home/runner/go-cache
+      RUN: docker run --rm --network f12 -v /home/runner/work/f12/f12:/w -w /w -v /home/runner/go-cache/mod:/go/pkg/mod -v /home/runner/go-cache/build:/root/.cache -e GOFLAGS=-buildvcs=false
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-      - name: A database, Envoy and the firewall rules to test with
-        run: |
-          docker network create f12
-          docker run -d --name postgres --network f12 -e POSTGRES_USER=f12 -e POSTGRES_PASSWORD="$GITHUB_SHA" "$POSTGRES_IMAGE" -c max_connections=300
-          docker create --name envoy "$ENVOY_IMAGE" && docker cp -q envoy:/usr/local/bin/envoy "$RUNNER_TEMP/envoy"
-          scripts/fetch-rules.sh "$RUNNER_TEMP/crs" "$RUNNER_TEMP/crs-tests"
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ env.GO_CACHE }}
+          key: go-${{ matrix.part }}-${{ hashFiles('go.sum') }}-${{ github.sha }}
+          restore-keys: go-${{ matrix.part }}-${{ hashFiles('go.sum') }}-
+      - run: mkdir -p "$GO_CACHE/mod" "$GO_CACHE/build" && docker network create f12
       - name: Unit tests with the race detector, and known vulnerabilities in used code
+        if: matrix.part == 'unit'
         run: |
-          docker run --rm -v "$PWD:/w" -w /w -v f12-go:/go -v "$RUNNER_TEMP:/t:ro" -e GOFLAGS=-buildvcs=false \
-            -e F12_RULES=/t/crs -e F12_RULES_TESTS=/t/crs-tests/tests/regression/tests "$GO_IMAGE" sh -ec '
-              go vet -tags no_fs_access ./...
-              go test -tags no_fs_access -race ./cmd/... ./internal/... ./plugins/script/...
-              go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 -tags no_fs_access ./cmd/... ./internal/...'
+          scripts/fetch-rules.sh "$RUNNER_TEMP/crs" "$RUNNER_TEMP/crs-tests"
+          $RUN -v "$RUNNER_TEMP:/t:ro" -e F12_RULES=/t/crs -e F12_RULES_TESTS=/t/crs-tests/tests/regression/tests "$GO_IMAGE" sh -ec '
+            go vet -tags no_fs_access ./...
+            go test -tags no_fs_access -race -short ./cmd/... ./internal/... ./plugins/script/...
+            go test -tags no_fs_access -run TestCoreRuleSetRegression ./internal/waf # all requests; -short above takes a few
+            go test -tags no_fs_access ./internal/waf/exam
+            go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 -tags no_fs_access ./cmd/... ./internal/...'
       - name: Everything that touches the database again, with PostgreSQL
+        if: matrix.part == 'database'
         run: |
-          docker run --rm --network f12 -v "$PWD:/w" -w /w -v f12-go:/go -e GOFLAGS=-buildvcs=false -e F12_TEST_POSTGRES_PASSWORD="$GITHUB_SHA" \
-            -e F12_TEST_POSTGRES="postgres://f12@postgres/f12?sslmode=disable" "$GO_IMAGE" sh -ec '
-              go test -tags no_fs_access -race -p 2 $(go list -tags no_fs_access -f "{{if .TestImports}}{{.ImportPath}} {{join .TestImports \" \"}}{{end}}" ./internal/... |
-                grep -E "store/(storetest|pgtest)" | cut -d" " -f1)'
+          docker run -d --name postgres --network f12 -e POSTGRES_USER=f12 -e POSTGRES_PASSWORD="$GITHUB_SHA" "$POSTGRES_IMAGE" -c max_connections=300
+          for _ in $(seq 60); do docker exec postgres pg_isready -q -h 127.0.0.1 -U f12 && break; sleep 1; done
+          $RUN -e F12_TEST_POSTGRES_PASSWORD="$GITHUB_SHA" -e F12_TEST_POSTGRES="postgres://f12@postgres/f12?sslmode=disable" "$GO_IMAGE" sh -ec '
+            go test -tags no_fs_access -race -p 2 $(go list -tags no_fs_access -f "{{if .TestImports}}{{.ImportPath}} {{join .TestImports \" \"}}{{end}}" ./internal/... |
+              grep -E "store/(storetest|pgtest)" | cut -d" " -f1)'
       - name: End to end against the real Envoy
+        if: matrix.part == 'envoy'
         run: |
-          docker run --rm -v "$PWD:/w" -w /w -v f12-go:/go -v "$RUNNER_TEMP:/t:ro" -e GOFLAGS=-buildvcs=false "$GO_IMAGE" sh -ec '
+          docker create --name envoy "$ENVOY_IMAGE" && docker cp -q envoy:/usr/local/bin/envoy "$RUNNER_TEMP/envoy"
+          scripts/fetch-rules.sh "$RUNNER_TEMP/crs"
+          $RUN -v "$RUNNER_TEMP:/t:ro" "$GO_IMAGE" sh -ec '
             scripts/build-module.sh /modules
             F12_ENVOY=/t/envoy F12_MODULES=/modules F12_RULES=/t/crs go test -tags no_fs_access -parallel 4 ./test/e2e'
+      # Only main fills the cache. Published images never use it.
+      - if: github.ref == 'refs/heads/main'
+        run: sudo chown -R "$USER" ~/*-cache # the containers write as root
+      - if: github.ref == 'refs/heads/main'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ env.GO_CACHE }}
+          key: go-${{ matrix.part }}-${{ hashFiles('go.sum') }}-${{ github.sha }}
 
   web:
+    needs: known
+    if: needs.known.outputs.tested != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -77,11 +124,27 @@ jobs:
             npm ci --no-audit && npm run check && npm test && npm run build && npm audit'
 
   lint:
+    needs: known
+    if: needs.known.outputs.tested != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-      - run: docker run --rm -v "$PWD:/w" -w /w -e GOFLAGS=-buildvcs=false "$LINT_IMAGE" golangci-lint run ./...
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/lint-cache
+          key: lint-${{ hashFiles('go.sum') }}-${{ github.sha }}
+          restore-keys: lint-${{ hashFiles('go.sum') }}-
+      - run: >-
+          docker run --rm -v "$PWD:/w" -w /w -v "$HOME/lint-cache/mod:/go/pkg/mod" -v "$HOME/lint-cache/build:/root/.cache"
+          -e GOFLAGS=-buildvcs=false "$LINT_IMAGE" golangci-lint run ./...
+      - if: github.ref == 'refs/heads/main'
+        run: sudo chown -R "$USER" ~/*-cache # the containers write as root
+      - if: github.ref == 'refs/heads/main'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/lint-cache
+          key: lint-${{ hashFiles('go.sum') }}-${{ github.sha }}
       - name: Semgrep CE (metrics off)
         run: |
           docker run --rm -v "$PWD:/w" -w /w "$SEMGREP_IMAGE" semgrep scan --metrics=off --error --config p/golang \
@@ -94,6 +157,8 @@ jobs:
           --set database.url=postgres://f12@db/f12
 
   secrets:
+    needs: known
+    if: needs.known.outputs.tested != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -108,14 +173,21 @@ jobs:
             --ignorefile .trivyignore.yaml --scanners vuln,misconfig,secret --secret-config trivy-secret.yaml --severity HIGH,CRITICAL .
 
   container:
+    needs: known
+    if: needs.known.outputs.tested != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [images, package]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6
         with:
           go-version-file: go.mod
       - name: Build the images, scan them, and test one container, two containers and several hosts
+        if: matrix.part == 'images'
         run: |
           export TMPDIR="$RUNNER_TEMP"
           docker run --rm -v "$PWD/web:/web" -w /web "$NODE_IMAGE" sh -ec 'npm ci --no-audit && npm run build' # goes into the binaries
@@ -125,6 +197,7 @@ jobs:
               --quiet --exit-code 1 --ignorefile /ignore.yaml --scanners vuln,secret --severity HIGH,CRITICAL "f12-$target:upgrade-test"
           done
       - name: Install F12 from its package, as on Proxmox
+        if: matrix.part == 'package'
         run: |
           scripts/release.sh "$RUNNER_TEMP/dist" amd64
           go build -o "$RUNNER_TEMP/f12-release" ./cmd/f12-release
@@ -134,19 +207,21 @@ jobs:
   gate:
     runs-on: ubuntu-latest
     timeout-minutes: 5
-    needs: [tests, web, lint, secrets, container]
+    needs: [known, tests, web, lint, secrets, container]
     if: always()
     steps:
       - name: Every check passed
         env:
+          EXPECTED: ${{ needs.known.outputs.tested == 'true' && 'skipped' || 'success' }}
           RESULTS: "${{ needs.tests.result }} ${{ needs.web.result }} ${{ needs.lint.result }} ${{ needs.secrets.result }} ${{ needs.container.result }}"
         run: |
           for result in $RESULTS; do
-            [ "$result" = success ] || { echo "::error::results: $RESULTS"; exit 1; }
+            [ "$result" = "$EXPECTED" ] || { echo "::error::results: $RESULTS"; exit 1; }
           done
 
   images:
-    if: startsWith(github.ref, 'refs/tags/v')
+    # Without !cancelled(), a tag that needs no second round would skip this too.
+    if: ${{ !cancelled() && needs.gate.result == 'success' && startsWith(github.ref, 'refs/tags/v') }}
     needs: [gate]
     runs-on: ubuntu-latest
     timeout-minutes: 60

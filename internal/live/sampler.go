@@ -14,12 +14,15 @@ const maxGap = 5 * time.Second
 
 // Sampler measures one Envoy. It is not safe for use by several goroutines.
 type Sampler struct {
-	envoy  envoy
-	before *reading
+	envoy    envoy
+	before   *reading
+	outcomes outcomes
 }
 
 // NewSampler measures the Envoy behind an admin socket.
-func NewSampler(adminSocket string) *Sampler { return &Sampler{envoy: envoy{adminSocket}} }
+func NewSampler(adminSocket string) *Sampler {
+	return &Sampler{envoy: envoy{adminSocket}, outcomes: outcomes{}}
+}
 
 // Sample takes a reading. If Envoy does not answer, the sample says that it is down.
 func (s *Sampler) Sample(ctx context.Context) Sample {
@@ -32,7 +35,13 @@ func (s *Sampler) Sample(ctx context.Context) Sample {
 		s.before = nil
 	}
 	out := now.since(s.before)
+	out.Early = s.before == nil
 	s.before = &now
+	s.outcomes.update(now)
+	for id, site := range out.Sites {
+		site.Failing = s.outcomes.failing(id, now.at)
+		out.Sites[id] = site
+	}
 	return out
 }
 
@@ -50,6 +59,7 @@ func Merge(samples []Sample) Sample {
 	out.Hosts = shares(samples)
 	for _, s := range samples {
 		out.Engine = out.Engine || s.Engine
+		out.Early = out.Early || s.Early
 		out.Listed += s.Listed
 		out.ScriptErrors += s.ScriptErrors
 		for id, site := range s.Sites {
@@ -63,6 +73,7 @@ func Merge(samples []Sample) Sample {
 			sum.Errors += site.Errors
 			sum.Refused += site.Refused
 			sum.Listed += site.Listed
+			sum.Failing = sum.Failing || site.Failing // one host that cannot reach the app is a problem too
 			out.Sites[id] = sum
 		}
 		for id, members := range s.Pools {

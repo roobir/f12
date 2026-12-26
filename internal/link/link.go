@@ -4,12 +4,9 @@
 package link
 
 import (
-	"encoding/base64"
-	"encoding/json"
-	"errors"
-	"strings"
 	"time"
 
+	"github.com/roobir/f12/internal/access"
 	"github.com/roobir/f12/internal/live"
 	"github.com/roobir/f12/internal/waf/attack"
 )
@@ -19,13 +16,15 @@ const Port = 8182
 
 // Paths of the control host's interface for hosts.
 const (
-	JoinPath   = "/v1/join"    // with a join code instead of a certificate
-	RenewPath  = "/v1/renew"   // a new certificate
-	ConfigPath = "/v1/config"  // waits until there is something newer than ?have=
-	ReportPath = "/v1/report"  // how the host is doing
-	AttackPath = "/v1/attacks" // what its attack filter found
-	RulesPath  = "/v1/rules/"  // and a version: a pack of firewall rules
-	BlockPath  = "/v1/blocked" // waits like ConfigPath, for the list of blocked addresses
+	JoinPath   = "/v1/join"     // with a join code instead of a certificate
+	RenewPath  = "/v1/renew"    // a new certificate
+	ConfigPath = "/v1/config"   // waits until there is something newer than ?have=
+	ReportPath = "/v1/report"   // how the host is doing
+	AttackPath = "/v1/attacks"  // what its attack filter found
+	AccessPath = "/v1/requests" // what visitors asked it for, for the syslog export
+	RulesPath  = "/v1/rules/"   // and a version: a pack of firewall rules
+	UpdatePath = "/v1/update/"  // with a version and a file: F12 itself, for hosts that Reply.Update asks
+	BlockPath  = "/v1/blocked"  // waits like ConfigPath, for the list of blocked addresses
 )
 
 const (
@@ -76,6 +75,22 @@ type Report struct {
 	// Standby says that the health check fails on request.
 	Standby bool    `json:"standby,omitempty"`
 	Shared  *Shared `json:"shared,omitempty"`
+	// Served has the fingerprint of the certificate that the proxy shows, for each name in Reply.Check.
+	Served map[string]string `json:"served,omitempty"`
+	// Started is when this F12 started, in Unix seconds. An older host does not say it.
+	Started int64 `json:"started,omitempty"`
+	// Updates says how updates from the control host go; missing if this host cannot take them.
+	Updates *Updates `json:"updates,omitempty"`
+}
+
+// Updates is what a host says about versions from its control host.
+type Updates struct {
+	Platform string `json:"platform"` // GOOS/GOARCH
+	// Tried is the version that the control host asked for last, and Problem why it was not installed.
+	Tried   string `json:"tried,omitempty"`
+	Problem string `json:"problem,omitempty"`
+	// Undone is why the last update was undone, if it was.
+	Undone string `json:"undone,omitempty"`
 }
 
 // Shared is an address that two hosts share; only one of them has it at a time.
@@ -89,41 +104,19 @@ type Attacks struct {
 	Events []attack.Event `json:"events"`
 }
 
+// Requests are what visitors asked a host for, at most access.MaxBatch.
+type Requests struct {
+	Requests []access.Request `json:"requests"`
+	Dropped  int64            `json:"dropped,omitempty"`
+}
+
 // Reply tells the host whether someone is looking at live figures, and whether it should be on standby.
 type Reply struct {
 	Watched bool `json:"watched"`
 	// Standby is missing in answers of an older control host, which means: leave it as it is.
 	Standby *bool `json:"standby,omitempty"`
-}
-
-// Code is what an administrator carries from the control host to a new one.
-type Code struct {
-	Address     string `json:"a"` // host:port of the control host
-	Fingerprint string `json:"f"` // of the internal authority
-	Secret      string `json:"s"` // works once
-}
-
-const codePrefix = "f12join_"
-
-// ErrBadCode means a join code was not copied completely.
-var ErrBadCode = errors.New("this is not a complete join code; copy it again")
-
-// String encodes the code.
-func (c Code) String() string {
-	raw, err := json.Marshal(c) //nolint:gosec // carrying the secret is the purpose of a code
-	if err != nil {
-		panic(err) // three strings always encode
-	}
-	return codePrefix + base64.RawURLEncoding.EncodeToString(raw)
-}
-
-// ParseCode is the reverse of String.
-func ParseCode(text string) (Code, error) {
-	var c Code
-	body, ok := strings.CutPrefix(strings.TrimSpace(text), codePrefix)
-	raw, err := base64.RawURLEncoding.DecodeString(body)
-	if !ok || err != nil || json.Unmarshal(raw, &c) != nil || c.Address == "" || c.Fingerprint == "" || c.Secret == "" {
-		return Code{}, ErrBadCode
-	}
-	return c, nil
+	// Check are names to look up as a visitor would, for the next report. An older host ignores it.
+	Check []string `json:"check,omitempty"`
+	// Update is a version to install now, from UpdatePath. The host checks its signature itself.
+	Update string `json:"update,omitempty"`
 }

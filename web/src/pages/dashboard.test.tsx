@@ -1,5 +1,6 @@
 // The start page: figures, the sites, and what each role sees.
 import { cleanup, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { expect, test } from "vitest";
 import type { Site } from "@/api/model";
 import { defaults } from "@/lib/defaults";
@@ -53,6 +54,21 @@ test("a reader does not see requests of attackers", async () => {
   open("/", { ...answers, "GET me": { body: { ...admin, role: "reader" } } });
   expect((await screen.findAllByText("7 blocked")).length).toBe(2); // its tile and the list per site
   expect(screen.queryByText("Recent attacks")).toBeNull();
+});
+
+test("the sites fold into one line, and this browser remembers it", async () => {
+  open("/", answers);
+  const line = await screen.findByRole("button", { name: /2 sites/ });
+  expect(line.textContent).toContain("1 in maintenance");
+  expect(screen.queryByRole("link", { name: "Add site" })).toBeNull(); // it is on the Sites page
+  expect(screen.getByRole("link", { name: "wiki" })).toBeTruthy(); // so few are open at first
+  await userEvent.click(line);
+  expect(screen.queryByRole("link", { name: "wiki" })).toBeNull();
+  cleanup();
+  open("/", answers);
+  await screen.findByRole("button", { name: /2 sites/ });
+  expect(screen.queryByRole("link", { name: "wiki" })).toBeNull();
+  localStorage.clear();
 });
 
 test("the headline counts problems, and promises nothing without news", async () => {

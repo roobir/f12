@@ -9,6 +9,7 @@ import (
 
 	"github.com/roobir/f12/internal/acme"
 	"github.com/roobir/f12/internal/auth"
+	"github.com/roobir/f12/internal/authority"
 	"github.com/roobir/f12/internal/bundle"
 	"github.com/roobir/f12/internal/hosts"
 	"github.com/roobir/f12/internal/model"
@@ -38,6 +39,7 @@ func fail(w http.ResponseWriter, err error) {
 	status, body := http.StatusInternalServerError, errorBody{Error: "something went wrong; the F12 log has the details"}
 	var known httpError
 	var problems model.Problems
+	var refused authority.Refused
 	switch {
 	case errors.As(err, &known):
 		status, body.Error = known.status, known.message
@@ -49,6 +51,8 @@ func fail(w http.ResponseWriter, err error) {
 		status, body = http.StatusUnauthorized, errorBody{Error: auth.ErrWrongCode.Error(), CodeNeeded: true}
 	case errors.Is(err, auth.ErrDenied), errors.Is(err, auth.ErrExpired):
 		status, body.Error = http.StatusUnauthorized, err.Error()
+	case errors.As(err, &refused):
+		status, body.Error = http.StatusUnprocessableEntity, refused.Error()
 	case errors.Is(err, hosts.ErrInvalid):
 		status, body.Error = http.StatusBadRequest, strings.TrimPrefix(err.Error(), hosts.ErrInvalid.Error()+": ")
 	case errors.Is(err, rules.ErrInvalid):
@@ -59,7 +63,7 @@ func fail(w http.ResponseWriter, err error) {
 		status, body.Error = http.StatusServiceUnavailable, "another control host is taking over; try again in a moment"
 	case errors.Is(err, store.ErrNotFound):
 		status, body.Error = http.StatusNotFound, "this no longer exists"
-	case errors.Is(err, store.ErrConflict), errors.Is(err, store.ErrLastAdmin), errors.Is(err, acme.ErrNoAccount), errors.Is(err, xds.ErrRejected), errors.Is(err, hosts.ErrHeldBack), errors.Is(err, hosts.ErrLastHost), errors.Is(err, xds.ErrUnconfirmed):
+	case errors.Is(err, store.ErrConflict), errors.Is(err, store.ErrLastAdmin), errors.Is(err, acme.ErrNoAccount), errors.Is(err, xds.ErrRejected), errors.Is(err, hosts.ErrHeldBack), errors.Is(err, hosts.ErrLastHost), errors.Is(err, hosts.ErrNoUpdate), errors.Is(err, xds.ErrUnconfirmed):
 		status, body.Error = http.StatusConflict, err.Error()
 	default:
 		slog.Error("request failed", "err", err)

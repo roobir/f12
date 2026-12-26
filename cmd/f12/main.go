@@ -10,6 +10,7 @@ import (
 	"os/signal"
 	"slices"
 	"syscall"
+	"time"
 
 	"github.com/roobir/f12/internal/app"
 	"github.com/roobir/f12/internal/release"
@@ -20,6 +21,7 @@ const usage = `Usage: f12 <command>
   serve      run the control plane (normally started by f12-launcher)
   agent      run beside the proxy on a host that only carries traffic (the same)
   version    print the version
+  setup-code print the one-time code for the first administrator
   reset-password NAME
              print a temporary password for a user who cannot sign in, and
              turn their one-time codes off
@@ -51,6 +53,8 @@ func main() {
 		run(app.Agent)
 	case slices.Equal(args, []string{"version"}):
 		fmt.Println(release.Current)
+	case slices.Equal(args, []string{"setup-code"}):
+		exit(setupCode())
 	case len(args) == 2 && args[0] == "reset-password":
 		exit(app.ResetPassword(context.Background(), app.FromEnv(), args[1], os.Stdout))
 	case len(args) > 1 && args[0] == "node":
@@ -74,6 +78,13 @@ func run(serve func(context.Context, app.Config) error) {
 		stop()
 		os.Exit(1) //nolint:gocritic // stop has just been called
 	}
+}
+
+// setupCode gives an F12 that was just started time to make one.
+func setupCode() error {
+	ctx, stop := context.WithTimeout(context.Background(), 20*time.Second)
+	defer stop()
+	return app.SetupCode(ctx, app.FromEnv(), os.Stdout)
 }
 
 // migrateDatabase undoes everything when it is interrupted.

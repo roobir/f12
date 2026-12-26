@@ -101,7 +101,7 @@ func (t *tracker) start(ctx context.Context, c Condition) {
 		level = slog.LevelError
 	}
 	// The container log gets it too, also when the database is what failed.
-	slog.Log(ctx, level, "problem started", "code", c.Code, "severity", c.Severity, "object", c.Name, "message", c.Message)
+	slog.Log(ctx, level, "problem started", "event", c.Code, "severity", c.Severity, "object", c.Name, "message", c.Message)
 	id, err := t.log.StartIncident(ctx, i)
 	if err != nil {
 		slog.Error("could not write the event log", "err", err)
@@ -116,7 +116,7 @@ func (t *tracker) end(ctx context.Context, k key, p *problem) {
 		slog.Error("could not write the event log", "err", err)
 		return // the next round tries again
 	}
-	slog.Info("problem ended", "code", p.Code, "severity", p.Severity, "object", p.Name, "seconds", now-p.Started)
+	slog.Info("problem ended", "event", p.Code, "severity", p.Severity, "object", p.Name, "seconds", now-p.Started)
 	delete(t.open, k)
 }
 

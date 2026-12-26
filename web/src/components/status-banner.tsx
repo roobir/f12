@@ -11,14 +11,13 @@ const looks: Record<Mood, [frame: string, icon: string]> = {
   "no news": ["bg-card", "text-muted"],
 };
 
-type Props = { mood: Mood; headline: string; about?: ReactNode; action?: ReactNode };
+/** Children are the details below the sentence. */
+type Props = { mood: Mood; headline: string; about?: ReactNode; children?: ReactNode };
 
-export function StatusBanner({ mood, headline, about, action }: Props) {
+export function StatusBanner({ mood, headline, about, children }: Props) {
   const [frame, icon] = looks[mood];
   return (
-    <div
-      className={cn("flex flex-wrap items-center justify-between gap-x-6 gap-y-3 rounded-xl border px-5 py-4", frame)}
-    >
+    <div className={cn("rounded-xl border px-5 py-4", frame)}>
       <div className="flex items-center gap-4">
         <Shield tick={mood === "fine"} className={cn("size-8 flex-none", icon)} />
         <div>
@@ -26,7 +25,7 @@ export function StatusBanner({ mood, headline, about, action }: Props) {
           {about && <p className="mt-1 text-[13px] text-muted">{about}</p>}
         </div>
       </div>
-      {action}
+      {children}
     </div>
   );
 }

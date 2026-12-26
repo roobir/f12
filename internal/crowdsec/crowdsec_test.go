@@ -81,6 +81,26 @@ func TestAnOutageKeepsBlocksAndRepairsThem(t *testing.T) {
 	}
 }
 
+func TestAServerWithoutAddresses(t *testing.T) {
+	l := newLAPI(t)
+	l.full = `{"new":[]}`
+	f := follow(l)
+	f.step(t.Context())
+	if f.Status().Empty {
+		t.Error("the lists take a while to arrive")
+	}
+	f.empty = time.Now().Add(-2 * emptyAfter)
+	if !f.Status().Empty {
+		t.Error("nothing for two days is not worth a word")
+	}
+	f.fullAt = time.Time{}
+	l.full = `{"new":[` + ban("1", "192.0.2.1", "Ip", "1h0m0s") + `]}`
+	f.step(t.Context())
+	if f.Status().Empty {
+		t.Error("still empty with an address")
+	}
+}
+
 func TestSettingsWithoutKey(t *testing.T) {
 	problem, published := errors.New("no key"), 0
 	s := New(func(context.Context) (*Server, error) { return nil, problem }, func(blocklist.List) { published++ })

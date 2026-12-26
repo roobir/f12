@@ -2,20 +2,25 @@
 import { useState } from "react";
 import { call } from "@/api/client";
 import { useAction, useOffer, useStatus } from "@/api/queries";
-import type { Offer } from "@/api/types";
 import { useAllowed } from "@/lib/roles";
+import { when } from "@/lib/utils";
 import { Failure } from "./form";
 import { Card, Loading } from "./layout";
 import { State } from "./state";
 import { Button } from "./ui/button";
+import { Switch } from "./ui/controls";
+import { LastUpdate, UpdateOffer } from "./update-offer";
 
 export function Updates() {
   const { data: status, error } = useStatus();
   const operator = useAllowed("operator");
   const [checking, setChecking] = useState(false);
-  const offer = useOffer(checking);
+  const admin = useAllowed("admin");
+  const asked = useOffer(checking);
+  const look = useAction((on: boolean) => call("PUT", "update/look", { on }));
   if (!status) return error ? <Failure error={error} /> : <Loading />;
   const { launcher, version } = status;
+  const offer = asked.data ?? status.offer;
   return (
     <Card title="F12">
       <p>
@@ -35,55 +40,29 @@ export function Updates() {
       {operator && launcher && !launcher.updatesOff && (
         <div className="mt-4 grid gap-3">
           <div>
-            <Button disabled={offer.isFetching} onClick={() => (checking ? offer.refetch() : setChecking(true))}>
-              {offer.isFetching ? "Checking..." : "Check for updates"}
+            <Button disabled={asked.isFetching} onClick={() => (checking ? asked.refetch() : setChecking(true))}>
+              {asked.isFetching ? "Checking..." : "Check for updates"}
             </Button>
           </div>
-          <Failure error={offer.error} />
-          {offer.data && !offer.isFetching && <Available offer={offer.data} running={version} />}
+          <Failure error={asked.error} />
+          {offer && !asked.isFetching && <UpdateOffer offer={offer} running={version} />}
+          {offer && <p className="text-[13px] text-muted">Last looked {when(offer.checkedAt)}.</p>}
+        </div>
+      )}
+      <LastUpdate />
+      {admin && (
+        <div className="mt-4 border-t pt-1">
+          <Switch
+            id="look"
+            label="Look for new versions once a day"
+            checked={status.looksForUpdates}
+            onChange={(on) => look.mutate(on)}
+          >
+            F12 says so here, on the dashboard and in the event log. It never installs one by itself.
+          </Switch>
+          <Failure error={look.error} />
         </div>
       )}
     </Card>
-  );
-}
-
-function Available({ offer, running }: { offer: Offer; running: string }) {
-  const admin = useAllowed("admin");
-  const install = useAction((version: string) => call("POST", `update/${version}`));
-  const next = offer.install;
-  if (install.isSuccess) {
-    const done = install.variables === running;
-    return (
-      <State state={done ? "healthy" : "draining"}>
-        {done ? `F12 ${running} is running.` : `Starting F12 ${install.variables}. Traffic keeps flowing.`}
-      </State>
-    );
-  }
-  return (
-    <>
-      {!next && !offer.image && <State state="healthy">This is the latest version.</State>}
-      {next && (
-        <div>
-          <p className="font-medium">F12 {next} is available</p>
-          {offer.changelog && (
-            <pre className="mt-2 max-h-52 overflow-auto rounded-md border bg-panel p-3 font-sans whitespace-pre-wrap">
-              {offer.changelog}
-            </pre>
-          )}
-          {admin && (
-            <Button look="go" className="mt-3" disabled={install.isPending} onClick={() => install.mutate(next)}>
-              {install.isPending ? "Installing..." : `Install ${next}`}
-            </Button>
-          )}
-        </div>
-      )}
-      {offer.image && (
-        <p className="text-muted">
-          F12 <code>{offer.image}</code> is out too. It needs a new container image, or on Proxmox{" "}
-          <code>f12-lxc.sh update</code>.
-        </p>
-      )}
-      <Failure error={install.error} />
-    </>
   );
 }

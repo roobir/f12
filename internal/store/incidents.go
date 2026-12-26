@@ -8,7 +8,7 @@ import (
 )
 
 const (
-	keepIncidents    = 5000
+	keepIncidents    = 5000 // of news, and as many problems
 	keepIncidentsFor = 180 * 24 * time.Hour
 )
 
@@ -34,9 +34,17 @@ func (s *Store) StartIncident(ctx context.Context, i Incident) (id int64, err er
 			i.Code, i.Severity, i.Kind, i.Object, i.Name, i.Message, i.Started, i.Ended).Scan(&id); err != nil {
 			return err
 		}
-		_, err := tx.ExecContext(ctx, `DELETE FROM incidents WHERE ended_at > 0 AND (id <= ? OR ended_at < ?)`, id-keepIncidents, time.Now().Add(-keepIncidentsFor).Unix())
-		return err
+		return forget(ctx, tx, i.Severity == Info, keepIncidents)
 	})
+}
+
+// forget removes what is over and old. News and problems are counted apart, so that much news does not push
+// out a problem.
+func forget(ctx context.Context, tx *txn, news bool, keep int) error {
+	_, err := tx.ExecContext(ctx, `DELETE FROM incidents WHERE ended_at > 0 AND (ended_at < ? OR (severity = 'info') = ? AND id <=
+		(SELECT id FROM incidents WHERE (severity = 'info') = ? ORDER BY id DESC LIMIT 1 OFFSET ?))`,
+		time.Now().Add(-keepIncidentsFor).Unix(), news, news, keep)
+	return err
 }
 
 // EndIncident marks a problem as over.
@@ -50,9 +58,9 @@ func (s *Store) OpenIncidents(ctx context.Context) ([]Incident, error) {
 	return s.incidents(ctx, `WHERE ended_at = 0 ORDER BY id DESC`)
 }
 
-// Incidents lists problems, newest first, from before an ID; 0 starts with the newest.
+// Incidents lists entries, newest first, from before an ID; 0 starts with the newest.
 func (s *Store) Incidents(ctx context.Context, before int64, limit int) ([]Incident, error) {
-	return s.incidents(ctx, `WHERE ? = 0 OR id < ? ORDER BY id DESC LIMIT ?`, before, before, limit)
+	return s.FindIncidents(ctx, IncidentFilter{Before: before, Limit: limit})
 }
 
 func (s *Store) incidents(ctx context.Context, rest string, args ...any) ([]Incident, error) {

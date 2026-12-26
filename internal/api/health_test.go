@@ -25,4 +25,9 @@ func TestHealthAndEvents(t *testing.T) {
 		t.Error(out)
 	}
 	r.expect(400, "GET", "/api/v1/events?before=x", "")
+	r.expect(400, "GET", "/api/v1/events?news=x", "")
+	r.expect(400, "GET", "/api/v1/events?group=x", "")
+	if out := r.expect(200, "GET", "/api/v1/events?news=true&group=sites", ""); strings.TrimSpace(out) != "[]" {
+		t.Error(out)
+	}
 }

@@ -1,7 +1,9 @@
 // Adds a pool without leaving the page that needs it. All other settings are on the pool's own page.
 import { useState } from "react";
+import type { Stored } from "@/api/model";
 import { saveDraft, useAction } from "@/api/queries";
 import { create } from "@/lib/defaults";
+import { simpleCheck } from "@/lib/health-check";
 import { lines } from "@/lib/hosts";
 import { parseTarget, type Target } from "@/lib/quick";
 import { Field, Form } from "./form";
@@ -12,7 +14,7 @@ import { Dialog } from "./ui/dialog";
 
 type Props = {
   name: string;
-  monitors: readonly (readonly [string, string])[];
+  monitors: Stored<"monitors">[];
   onAdded: (id: string) => void;
   onClose: () => void;
 };
@@ -29,17 +31,20 @@ export function QuickPool({ name: suggested, monitors, onAdded, onClose }: Props
   const [name, setName] = useState(suggested);
   const [servers, setServers] = useState<string[]>([]);
   const [verify, setVerify] = useState(false);
-  const [monitorId, setMonitor] = useState("");
+  const [check] = useState(() => simpleCheck(monitors)); // one ID while the dialog is open
+  const [monitorId, setMonitor] = useState(check.monitor.id);
   const saving = useAction(saveDraft);
   const targets = servers.map(parseTarget);
   const problem = problemWith(servers, targets);
   const good = targets.filter((t) => t !== null);
   const secure = good.some((t) => t.secure);
+  const options = [...(check.isNew ? [check.monitor] : []), ...monitors].map((m) => [m.id, m.body.name] as const);
   const save = () => {
     const pool = create("pools", { name, monitorId: monitorId || undefined });
     pool.body.members = good.map(({ host, port }) => ({ address: host, port, weight: 1, group: 0, state: "enabled" }));
     pool.body.upstreamTls = { enabled: secure, verify };
-    saving.mutate({ save: [pool] }, { onSuccess: () => onAdded(pool.id) });
+    const added = check.isNew && monitorId === check.monitor.id ? [check.monitor, pool] : [pool];
+    saving.mutate({ save: added }, { onSuccess: () => onAdded(pool.id) });
   };
   return (
     <Dialog
@@ -78,11 +83,9 @@ export function QuickPool({ name: suggested, monitors, onAdded, onClose }: Props
             Leave this off if they use their own, self-signed certificate.
           </Switch>
         )}
-        {monitors.length > 1 && (
-          <Field label="Health monitor" help="Checks the servers and skips those that fail.">
-            {(c) => <Select {...c} options={monitors} value={monitorId} onChange={setMonitor} />}
-          </Field>
-        )}
+        <Field label="Health monitor" help="Checks the servers and skips those that fail.">
+          {(c) => <Select {...c} options={[...options, ["", "None"]]} value={monitorId} onChange={setMonitor} />}
+        </Field>
         <div className="flex gap-2">
           <Button
             type="submit"

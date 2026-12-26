@@ -4,7 +4,7 @@ import type { Draft } from "@/api/queries";
 import type { Sample } from "@/api/types";
 import type { StateName } from "@/components/state";
 import { defaultGroup } from "./groups";
-import { isDown } from "./site-view";
+import { conditionOf, isDown } from "./site-view";
 
 type Row = Stored<"sites">;
 type Test = (site: Site, draft: Draft, live: Sample | null) => boolean;
@@ -15,6 +15,13 @@ const http = (s: Site): boolean => s.kind === "http";
 /** Filters of one set add up; those of different sets narrow down. */
 export const facets: readonly Facet[] = [
   { id: "down", set: "state", label: "Down", shape: "failed", test: isDown },
+  {
+    id: "unchecked",
+    set: "state",
+    label: "Not checked",
+    shape: "unchecked",
+    test: (s, draft, live) => conditionOf(s, draft, live) === "unchecked",
+  },
   { id: "maintenance", set: "state", label: "Maintenance", shape: "draining", test: (s) => s.enabled && s.maintenance },
   { id: "off", set: "state", label: "Off", shape: "unknown", test: (s) => !s.enabled },
   { id: "blocking", set: "filter", label: "Blocking", shape: "blocked", test: (s) => s.waf.mode === "block" },

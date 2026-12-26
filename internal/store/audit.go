@@ -25,7 +25,11 @@ func (s *Store) Audit(ctx context.Context, actor, client, action, target string)
 
 // AuditLog lists the newest entries.
 func (s *Store) AuditLog(ctx context.Context, limit int) ([]AuditEntry, error) {
-	rows, err := s.db.QueryContext(ctx, `SELECT id, at, actor, client, action, target FROM audit ORDER BY id DESC LIMIT ?`, limit)
+	return s.audit(ctx, `ORDER BY id DESC LIMIT ?`, limit)
+}
+
+func (s *Store) audit(ctx context.Context, rest string, args ...any) ([]AuditEntry, error) {
+	rows, err := s.db.QueryContext(ctx, `SELECT id, at, actor, client, action, target FROM audit `+rest, args...)
 	if err != nil {
 		return nil, err
 	}

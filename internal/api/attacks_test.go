@@ -15,7 +15,8 @@ func TestAttacksNeedAnAuditor(t *testing.T) {
 	r := newRig(t)
 	r.setUp()
 	now := time.Now().UnixMilli()
-	events := []attack.Event{{At: now, Site: "s", Blocked: true, Client: "192.0.2.7", Request: "48cf3a7a-06b5-475b-a55a-af34af056481"}, {At: now, Site: "s", Path: `/"request":"48cf3a7a-06b5-475b-a55a-af34af056481"`}, {At: now, Site: "other"}}
+	sql := []attack.Rule{{ID: 942100, Message: "SQL"}, {ID: 942100, Message: "SQL"}, {ID: 949110, Message: "score"}}
+	events := []attack.Event{{At: now, Site: "s", Blocked: true, Client: "192.0.2.7", Request: "48cf3a7a-06b5-475b-a55a-af34af056481", Rules: sql}, {At: now, Site: "s", Path: `/"request":"48cf3a7a-06b5-475b-a55a-af34af056481"`, Rules: sql}, {At: now, Site: "other"}}
 	if err := r.store.AddAttacks(t.Context(), "", events); err != nil {
 		t.Fatal(err)
 	}
@@ -35,6 +36,10 @@ func TestAttacksNeedAnAuditor(t *testing.T) {
 	if out := r.expect(200, "GET", "/api/v1/attacks/report/s", ""); !strings.Contains(out, `"requests":1,"visitors":1`) {
 		t.Errorf("the report counts what was only reported: %s", out)
 	}
+	if out := r.expect(200, "GET", "/api/v1/attacks/rules/s", ""); !strings.Contains(out, `[{"id":942100,"message":"SQL","requests":2}]`) {
+		t.Errorf("the rules that hit most: %s", out)
+	}
+	r.expect(404, "POST", "/api/v1/attacks/test/gone", "")
 	h := r.handover("/api/v1/users", `{"name":"anna","role":"reader"}`)
 	if err := r.store.SetPassword(t.Context(), r.userID("anna"), auth.Hash(h.Password), 0); err != nil {
 		t.Fatal(err)

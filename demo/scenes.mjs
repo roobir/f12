@@ -51,7 +51,7 @@ export const scenes = {
 
   // From an app without a site to a page that visitors can open.
   async 'new-site'(page, ready) {
-    await open(page, '/', ready, 800);
+    await open(page, '/sites', ready, 800);
     await click(page, page.getByRole('link', { name: 'Add site' }).first());
     await type(page, page.getByLabel('Hostname', { exact: true }), hostOf(newcomer));
     await type(page, page.getByLabel('Send traffic to'), `http://192.0.2.20:${newcomer.port}`);
@@ -99,10 +99,12 @@ export const scenes = {
   // One proxy leaves the service, for example for an update, and comes back.
   async hosts(page, ready) {
     await open(page, '/hosts', ready);
-    await click(page, button(page, 'Standby').first(), 1800);
-    await click(page, button(page, 'Put on standby'), 200);
-    await glide(page, page.getByText('On standby', { exact: true }));
-    await pause(page, 2000);
+    await click(page, button(page, 'Take out of service').first(), 1800);
+    await click(page, page.getByRole('dialog').getByRole('button', { name: 'Take out of service' }), 200);
+    await glide(page, page.getByText('Out of service', { exact: true }).first());
+    await pause(page, 1200);
+    await glide(page, page.getByRole('heading', { name: 'Traffic now' }));
+    await pause(page, 3500);
     await click(page, button(page, 'Back in service'), 200);
     await page.getByText('Coming back').waitFor({ state: 'hidden' });
     await pause(page, 2000);
@@ -126,7 +128,9 @@ export const scenes = {
     await page.keyboard.press('Enter');
     await pause(page, 1500);
     await click(page, page.getByText('Enterprise', { exact: true }), 2500);
-    for (const colours of await page.locator('label[title]').all()) await click(page, colours, 1100);
+    await page.goto('/appearance');
+    await pause(page, 900);
+    for (const colours of await page.locator('label:has(input[name=theme])').all()) await click(page, colours, 1100);
     await click(page, page.getByText('Quick', { exact: true }), 800);
   },
 };

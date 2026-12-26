@@ -10,30 +10,37 @@ import { Button } from "@/components/ui/button";
 import { Input, Select } from "@/components/ui/controls";
 import { type EventFilter, findEvents, lasting, pageOf, shapeOf, toLines, wordOf } from "@/lib/events";
 import { saveText } from "@/lib/files";
+import { useAllowed } from "@/lib/roles";
 import { when } from "@/lib/utils";
 
 const pageSize = 100; // of the server
-const severities = [
-  ["", "Any severity"],
-  ["critical", "Critical"],
-  ["warning", "Warnings"],
-  ["info", "News"],
+const shows = [
+  ["", "Problems and news"],
+  ["problems", "Problems"],
+  ["open", "Open problems"],
+  ["news", "News"],
 ] as const;
-const states = [
-  ["", "Everything"],
-  ["open", "Open only"],
+const news: Record<string, string> = { problems: "false", open: "false", news: "true" };
+const groups = [
+  ["", "All kinds"],
+  ["sites", "Sites and servers"],
+  ["hosts", "Hosts"],
+  ["certificates", "Certificates"],
+  ["protection", "Protection"],
+  ["settings", "Settings"],
+  ["system", "F12 itself"],
 ] as const;
 
 export function Events() {
   const [params, setParams] = useSearchParams();
   const [before, setBefore] = useState(0);
-  const { data, error } = useEvents(before);
-  const filter: EventFilter = {
-    words: params.get("q") ?? "",
-    open: params.get("show") === "open",
-    severity: params.get("severity") ?? "",
-  };
-  const set = (name: string, value: string) =>
+  const auditor = useAllowed("auditor");
+  const show = params.get("show") ?? "";
+  const group = params.get("group") ?? "";
+  const { data, error } = useEvents({ before, news: news[show], group });
+  const filter: EventFilter = { words: params.get("q") ?? "", open: show === "open" };
+  const set = (name: string, value: string) => {
+    setBefore(0);
     setParams(
       (now) => {
         if (value) now.set(name, value);
@@ -42,11 +49,27 @@ export function Events() {
       },
       { replace: true },
     );
+  };
   const found = findEvents(data ?? [], filter);
   return (
     <Page
       title="Event log"
-      about="F12 looks at sites, servers, certificates, hosts and itself every half minute. A problem is one entry, from its start to its end. Hosts that join or are removed are news. The log of F12 gets the same events."
+      about={
+        <>
+          A problem is one entry, from its start to its end. News is what changed. F12 keeps 5,000 of each, for 180
+          days.
+          {auditor && (
+            <>
+              {" "}
+              Who did something is in the{" "}
+              <Link href="/audit" className="link">
+                audit log
+              </Link>
+              .
+            </>
+          )}
+        </>
+      }
       action={
         <Button disabled={found.length === 0} onClick={() => saveText(toLines(found), "f12-events.jsonl")}>
           Download
@@ -63,25 +86,26 @@ export function Events() {
           onChange={(e) => set("q", e.target.value)}
         />
         <Select
-          aria-label="State"
+          aria-label="Show"
           className="w-auto"
-          options={states}
-          value={filter.open ? "open" : ""}
+          options={shows}
+          value={show}
           onChange={(value) => set("show", value)}
         />
         <Select
-          aria-label="Severity"
+          aria-label="Kind"
           className="w-auto"
-          options={severities}
-          value={filter.severity}
-          onChange={(value) => set("severity", value)}
+          options={groups}
+          value={group}
+          onChange={(value) => set("group", value)}
         />
       </div>
       {!data && (error ? <Failure error={error} /> : <Loading />)}
       {data?.length === 0 && before === 0 && (
-        <Empty title="Nothing has happened yet">
-          If a site loses its last server, a certificate is about to expire, the disk fills up or a host joins, it is
-          listed here.
+        <Empty title={show === "" || show === "news" ? "Nothing has happened yet" : "No problems"}>
+          {show === "" || show === "news"
+            ? "Problems are listed here, such as a site without a server, a certificate about to expire or a full disk. So is news: a new version, a host that takes over, published settings or a renewed certificate."
+            : "That is good. F12 looks at sites, servers, certificates, hosts and itself every half minute."}
         </Empty>
       )}
       {data && data.length > 0 && found.length === 0 && <p className="text-muted">No event on this page matches.</p>}

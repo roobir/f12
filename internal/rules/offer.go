@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/roobir/f12/internal/feed"
 	"github.com/roobir/f12/internal/rulepack"
 	"github.com/roobir/f12/internal/store"
 )
@@ -25,13 +26,13 @@ type Offer struct {
 	Urgent    bool   `json:"urgent,omitempty"`
 }
 
-// Check looks for rules that are newer than those in use or on trial.
+// Check looks for rules that are newer than those in use or on trial, because a person asks.
 func (s *Service) Check(ctx context.Context) (*Offer, error) {
 	st, err := s.state(ctx)
 	if err != nil {
 		return nil, err
 	}
-	releases, err := s.Feed.Releases(ctx)
+	releases, err := s.Feed.Releases(ctx, feed.Asked)
 	if err != nil {
 		return nil, fmt.Errorf("look for new rules: %w", err)
 	}

@@ -1,16 +1,15 @@
-// Certificates and the DNS provider that proves domain ownership.
+// Certificates, F12's own authority, and the DNS provider that proves domain ownership.
 import { useState } from "react";
 import { useSearchParams } from "wouter";
-import { useAccount } from "@/api/acme";
 import { useCertificates } from "@/api/queries";
+import { CertificateLook } from "@/components/certificate-look";
 import { CertificateRow } from "@/components/certificate-row";
 import { DNSProvider } from "@/components/dns-provider";
 import { Failure } from "@/components/form";
-import { ImportCertificate } from "@/components/import-certificate";
 import { Card, Empty, Loading, Page, Table } from "@/components/layout";
+import { NewCertificate, type Step } from "@/components/new-certificate";
 import { OpenRequest } from "@/components/open-request";
-import { OrderCertificate } from "@/components/order-certificate";
-import { RequestCertificate } from "@/components/request-certificate";
+import { OwnAuthority } from "@/components/own-authority";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { useAllowed } from "@/lib/roles";
@@ -19,58 +18,54 @@ export function Certificates() {
   const { data, error, isPending } = useCertificates();
   const operator = useAllowed("operator");
   const admin = useAllowed("admin");
-  const configured = useAccount(operator).data?.configured;
   const [search, setSearch] = useSearchParams();
   const host = search.get("for") ?? undefined;
-  const [open, setOpen] = useState<"order" | "import" | "request" | null>(host ? "order" : null);
+  const [step, setStep] = useState<Step | null>(host ? "order" : null);
   const [waiting, setWaiting] = useState<string | null>(null); // the certificate whose request is shown
+  const [looking, setLooking] = useState<string | null>(null);
   const close = () => {
-    setOpen(null);
+    setStep(null);
     setWaiting(null);
+    setLooking(null);
     setSearch({}, { replace: true });
   };
   if (isPending) return <Loading />;
   if (error) return <Failure error={error} />;
   const certificates = data ?? [];
-  const actions = operator && (
-    <>
-      <Button onClick={() => setOpen("import")}>Import</Button>
-      <Button onClick={() => setOpen("request")}>Create request (CSR)</Button>
-      <Button look="go" onClick={() => setOpen("order")}>
-        Order certificate
-      </Button>
-    </>
+  const add = operator && (
+    <Button look="go" onClick={() => setStep("choose")}>
+      Add certificate
+    </Button>
   );
   return (
-    <Page title="Certificates" action={certificates.length > 0 && actions}>
+    <Page title="Certificates" action={certificates.length > 0 && add}>
       {certificates.length === 0 ? (
-        <Empty title="No certificates yet" action={<div className="flex justify-center gap-2">{actions}</div>}>
-          Order a free certificate from Let's Encrypt, create a request for your own authority, or import one you have.
-          F12 renews the ones it ordered.
+        <Empty title="No certificates yet" action={add}>
+          Order a free one from Let's Encrypt, let F12 sign one for your own network, or bring one you have. F12 renews
+          the ones it ordered or signed with its own authority.
         </Empty>
       ) : (
         <Table head={["Names", "State", "Valid until", "Source", "Actions"]}>
           {certificates.map((c) => (
-            <CertificateRow key={c.id} certificate={c} operator={operator} onRequest={setWaiting} />
+            <CertificateRow
+              key={c.id}
+              certificate={c}
+              operator={operator}
+              onRequest={setWaiting}
+              onLook={() => setLooking(c.id)}
+            />
           ))}
         </Table>
       )}
+      <OwnAuthority admin={admin} />
       {admin && (
         <Card title="DNS provider">
           <DNSProvider />
         </Card>
       )}
-      <Dialog open={open === "import"} onClose={close} title="Import a certificate">
-        <ImportCertificate onImported={close} />
-      </Dialog>
-      <Dialog
-        open={open === "request" && !waiting}
-        onClose={close}
-        title="Create a certificate request"
-        description="For an authority that F12 cannot order from, such as the one of your company."
-      >
-        <RequestCertificate onCreated={setWaiting} />
-      </Dialog>
+      {step && !waiting && operator && (
+        <NewCertificate step={step} host={host} onStep={setStep} onRequested={setWaiting} onClose={close} />
+      )}
       {waiting && (
         <Dialog open onClose={close} title="Certificate request">
           <OpenRequest
@@ -80,17 +75,8 @@ export function Certificates() {
           />
         </Dialog>
       )}
-      <Dialog open={open === "order"} onClose={close} title="Order a certificate">
-        {configured ? (
-          <OrderCertificate host={host} onOrdered={close} />
-        ) : admin ? (
-          <>
-            <p className="mb-4 text-muted">First tell F12 how to prove that a domain is yours.</p>
-            <DNSProvider />
-          </>
-        ) : (
-          <p>An administrator has to set up a DNS provider first.</p>
-        )}
+      <Dialog open={looking !== null} onClose={close} title="Certificate">
+        {looking && <CertificateLook id={looking} />}
       </Dialog>
     </Page>
   );

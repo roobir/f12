@@ -23,7 +23,7 @@ export function SiteChoices({ site, draft, change }: Props) {
           <SelectOrAdd
             {...c}
             what="pool"
-            dialog={(props) => <QuickPool {...props} name={site.name} monitors={named(draft.monitors, "None")} />}
+            dialog={(props) => <QuickPool {...props} name={site.name} monitors={draft.monitors} />}
             options={named(draft.pools, "Choose a pool")}
             value={site.poolId}
             onChange={(poolId) => change({ poolId })}

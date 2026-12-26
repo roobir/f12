@@ -1,17 +1,46 @@
-// The dialog that imports a certificate and its key.
+// The dialog that imports a certificate and its key. It shows what is in them before anything is saved.
 import { useState } from "react";
-import { call } from "@/api/client";
+import { type Inspection, inspect } from "@/api/certificates";
+import { call, sentence } from "@/api/client";
 import { useAction } from "@/api/queries";
-import { Field, Form } from "./form";
+import { CertificateFacts } from "./certificate-facts";
+import { UsedBy } from "./certificate-look";
+import { Failure, Field, Form } from "./form";
 import { Button } from "./ui/button";
 import { Textarea } from "./ui/controls";
 
 export function ImportCertificate({ onImported }: { onImported: () => void }) {
   const [chain, setChain] = useState("");
   const [key, setKey] = useState("");
+  const [found, setFound] = useState<Inspection | null>(null);
+  const look = useAction(() => inspect(chain, key));
   const add = useAction(() => call("POST", "certificates/import", { chain, key }));
+  if (found) {
+    return (
+      <div className="grid gap-5">
+        <CertificateFacts chain={found.chain} />
+        <UsedBy sites={found.sites} />
+        {found.problem && (
+          <p role="alert" className="rounded-md border border-stop px-3 py-2 font-medium text-stop">
+            {sentence(found.problem)}
+          </p>
+        )}
+        <Failure error={add.error} />
+        <div className="flex gap-2">
+          <Button
+            look="go"
+            disabled={add.isPending || found.problem !== ""}
+            onClick={() => add.mutate(undefined, { onSuccess: onImported })}
+          >
+            {add.isPending ? "Importing..." : "Import certificate"}
+          </Button>
+          <Button onClick={() => setFound(null)}>Back</Button>
+        </div>
+      </div>
+    );
+  }
   return (
-    <Form onSubmit={() => add.mutate(undefined, { onSuccess: onImported })} error={add.error}>
+    <Form onSubmit={() => look.mutate(undefined, { onSuccess: setFound })} error={look.error}>
       <Field label="Certificate and chain (PEM)" help="Your certificate first, then the intermediate ones.">
         {(c) => (
           <Textarea
@@ -30,8 +59,8 @@ export function ImportCertificate({ onImported }: { onImported: () => void }) {
         )}
       </Field>
       <div>
-        <Button type="submit" look="go" disabled={add.isPending || !chain || !key}>
-          {add.isPending ? "Importing..." : "Import certificate"}
+        <Button type="submit" look="go" disabled={look.isPending || !chain || !key}>
+          {look.isPending ? "Reading..." : "Look at it first"}
         </Button>
       </div>
     </Form>

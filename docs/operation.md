@@ -29,6 +29,22 @@ F12 orders and renews certificates from Let's Encrypt by itself, as soon as it c
   signed certificate there when it arrives. Before it ends, F12 reminds you to ask for the next one.
 - **Kind of key:** ECDSA P-256 unless you choose ECDSA P-384 or RSA 2048, 3072 or 4096, for orders and for requests.
   Renewals make a new key of the same kind. To change the kind, order the names again and delete the old certificate.
+- **View** shows what is in a certificate, which sites it fits, and what visitors really get from each host.
+
+### Without a public authority
+
+For names inside your network, **Certificates > Own authority** makes a small authority of your own. Download its certificate
+and trust it once on each device; the page has the steps. After that its sites work without a warning, and F12 renews their
+certificates after 60 of 90 days.
+
+- It is **not for public sites**: other people's devices do not know it.
+- It can only sign for the domains and networks that you enter. This limit is part of its certificate, so devices refuse
+  everything else, even if someone steals the key. Changing the domains makes a new authority, which every device has to trust again.
+- Its key stays in the database, encrypted, and only leaves it in the encrypted export. It is not the authority by which F12
+  hosts know each other.
+- A **self-signed** certificate needs no authority, but every browser warns.
+- Browsers send no name when someone opens an IP address, so F12 then shows the oldest certificate. For a site that people
+  open by its address, a name is the better choice.
 
 ## Scripts
 
@@ -59,18 +75,34 @@ end
 ## Health and events
 
 The dashboard shows processor, memory and disk, whether F12 can save, and what needs attention. **Operations > Event log** keeps
-when each problem began and ended. The same lines go to the container log, so a log collector can already forward them to
-syslog. F12 does not send syslog itself yet.
+when each problem began and ended, and news: what changed without being a problem. It keeps 5,000 of each, for 180 days. The same lines go to the container log.
 
 | Code | Meaning |
 |---|---|
-| `HOST_JOINED`, `HOST_REMOVED` | News about hosts, with severity `info`; these are no problems |
 | `ENGINE_DOWN`, `HOST_LOST`, `HOST_FAILED` | A proxy does not run, or a host is away or refused settings |
 | `SITE_DOWN`, `SERVER_DOWN`, `ERROR_RATE_HIGH` | No server of a site answers, one server does not, or 5% of requests fail |
-| `ATTACK_WAVE`, `CROWDSEC_LOST` | Many attacks on a site within five minutes; no news from CrowdSec |
+| `ATTACK_WAVE` | Many attacks on a site within five minutes |
+| `SYSLOG_FAILED` | Messages for the syslog server have been waiting for more than half a minute |
+| `CROWDSEC_LOST`, `CROWDSEC_EMPTY` | No news from CrowdSec; it answers, but has had no address to block for a day |
 | `SCRIPT_FAILED`, `CONFIG_PROBLEM` | A script fails on some requests; the live settings have a problem |
 | `CERT_EXPIRING`, `CERT_FAILED` | A certificate ends soon, or could not be ordered |
 | `DISK_LOW`, `MEMORY_HIGH`, `CPU_HIGH`, `DATABASE_FAILED` | F12 itself is in trouble |
+
+News has the severity `info`:
+
+| Code | Meaning |
+|---|---|
+| `F12_NEW_VERSION`, `F12_UPDATE_BEGAN` | A new version is available; one is being installed, and where the copy of the database is |
+| `F12_STARTED`, `F12_UPDATED`, `F12_UPDATE_KEPT`, `F12_UPDATE_UNDONE` | F12 started, has another version, and how the trial of an update ended |
+| `HOST_JOINED`, `HOST_REMOVED`, `HOST_RESTARTED`, `HOST_UPDATED` | Hosts come, go, restart and get another version |
+| `HOST_UPDATE_FAILED` | A host did not get the version of the control host |
+| `HOST_ACTIVE`, `HOST_HOLDS_ADDRESS` | A host took over a shared address; it had one when F12 first looked |
+| `HOST_OUT_OF_SERVICE`, `HOST_BACK_IN_SERVICE` | Somebody took a host out of service, or back |
+| `SETTINGS_PUBLISHED`, `SETTINGS_REFUSED` | New settings are live; a proxy refused them, or they failed on the first host |
+| `SITE_FILTER_CHANGED` | A site blocks attacks, only learns, or has no filter any more |
+| `CERT_ADDED`, `CERT_RENEWED`, `CERT_DELETED` | Certificates |
+| `RULES_ON_TRIAL`, `RULES_IN_USE`, `RULES_DISCARDED` | Rules of the attack filter |
+| `CROWDSEC_ON`, `CROWDSEC_OFF`, `EXPORT_MADE` | CrowdSec was turned on or off; somebody exported the settings |
 
 ## Move or copy an installation
 

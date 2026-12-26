@@ -9,6 +9,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/roobir/f12/internal/access"
 	"github.com/roobir/f12/internal/blocklist"
 	"github.com/roobir/f12/internal/standby"
 	"github.com/roobir/f12/internal/waf/attack"
@@ -21,6 +22,7 @@ type Options struct {
 	Copy     *Copy  // of the settings; it may be nil
 	RulesDir string // for firewall rules; settings name it, so it is the same on every host
 	Machine  standby.Host
+	HTTPS    string // where to reach the proxy of this host as a visitor would
 	Node     string // Envoy's name on the xDS connection
 	Version  string
 	Engine   string
@@ -31,6 +33,10 @@ type Options struct {
 	Attacks *attack.Buffer
 	// Blocklist gets the blocked addresses; it may be nil.
 	Blocklist *blocklist.Keeper
+	// Requests has what visitors asked for, while the settings make the proxy report it.
+	Requests *access.Buffer
+	// Updates installs versions from the control host; nil leaves that to the container image.
+	Updates *Updates
 }
 
 // Agent keeps one host connected.
@@ -38,6 +44,9 @@ type Agent struct {
 	opt   Options
 	id    *identity
 	proxy *proxy
+
+	started  time.Time
+	updating updating
 }
 
 var errExpired = errors.New("this host was away for so long that its certificate expired; check its clock, or join again with a new code")
@@ -54,7 +63,7 @@ func New(opt Options, x *xds.Server) (*Agent, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &Agent{opt: opt, id: id, proxy: newProxy(x, opt.Node, opt.RulesDir, opt.Copy)}, nil
+	return &Agent{opt: opt, id: id, proxy: newProxy(x, opt.Node, opt.RulesDir, opt.Copy), started: time.Now()}, nil
 }
 
 // Run connects, and reconnects, until ctx ends. Problems are logged, never fatal: traffic flows

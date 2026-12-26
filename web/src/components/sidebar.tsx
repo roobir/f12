@@ -8,17 +8,16 @@ import { isAt, type Section, sections } from "@/lib/nav";
 import { cn } from "@/lib/utils";
 import { Logo } from "./logo";
 import { NavIcon } from "./nav-icon";
+import { OwnAccount } from "./own-account";
 import { QuickSearch } from "./quick-search";
-import { SignOut } from "./sign-out";
 import { State } from "./state";
-import { ThemePicker } from "./theme-picker";
 import { Button } from "./ui/button";
 
 export function Sidebar() {
   const me = useMe().data;
   const [open, setOpen] = useState(false); // only matters on small screens
   return (
-    <header className="px-4 pt-3 lg:sticky lg:top-0 lg:flex lg:h-screen lg:flex-col lg:overflow-y-auto lg:border-r lg:bg-card/60 lg:py-5">
+    <header className="px-4 pt-3 lg:sticky lg:top-0 lg:flex lg:h-screen lg:flex-col lg:overflow-x-hidden lg:overflow-y-auto lg:border-r lg:bg-card/60 lg:py-5">
       <div className="flex items-center justify-between">
         <Link href="/" aria-label="F12, to the dashboard" className="flex items-center gap-2.5">
           <Logo />
@@ -40,14 +39,10 @@ export function Sidebar() {
             ))}
           </ul>
         </nav>
-        <div className="mt-auto grid gap-3.5 border-t pt-4">
+        <div className="mt-auto grid grid-cols-[minmax(0,1fr)] gap-3.5 border-t pt-4">
           <Health />
-          <ThemePicker />
           <ViewToggle />
-          <div className="flex items-center justify-between gap-2">
-            <span className="truncate font-medium">{me?.name}</span>
-            <SignOut />
-          </div>
+          <OwnAccount />
         </div>
       </div>
     </header>

@@ -12,6 +12,8 @@ export const wordOf = (e: FlowEvent): string =>
 export function pageOf(e: FlowEvent): string | undefined {
   if (e.kind === "sites") return `/sites/${e.object}`;
   if (e.kind === "pools") return `/pools/${e.object.split(" ")[0]}`;
+  if (e.kind === "rules") return "/attacks#rules";
+  if (e.kind === "settings") return "/history";
   const pages = ["hosts", "certificates", "attacks", "crowdsec", "system"];
   return pages.includes(e.kind) ? `/${e.kind}` : undefined;
 }
@@ -37,15 +39,13 @@ export function lasting(seconds: number): string {
     .join(" ");
 }
 
-export type EventFilter = { words: string; open: boolean; severity: string };
+export type EventFilter = { words: string; open: boolean };
 
-export const findEvents = (events: FlowEvent[], { words, open, severity }: EventFilter): FlowEvent[] => {
+export const findEvents = (events: FlowEvent[], { words, open }: EventFilter): FlowEvent[] => {
   const wanted = words.toLowerCase().split(/\s+/).filter(Boolean);
   return events.filter((e) => {
     const text = `${e.code} ${e.name} ${e.message}`.toLowerCase();
-    return (
-      (!open || e.endedAt === 0) && (!severity || e.severity === severity) && wanted.every((w) => text.includes(w))
-    );
+    return (!open || e.endedAt === 0) && wanted.every((w) => text.includes(w));
   });
 };
 

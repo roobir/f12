@@ -491,13 +491,14 @@ Pages use the full width of the screen and arrange themselves by the room they h
   waiting), square (switched off), triangle (failed), shield (blocked), ring (not known, or not in use).
 - **Type.** The typeface of the system; JetBrains Mono, served by F12, for addresses, rules and code.
   Numbers are tabular. No font server is needed and the CSP stays strict.
-- **The dashboard answers in this order:** a banner says how many things need somebody, in green, red or, without news, no colour; filled banners say which; the
-  wall shows every site as a tile, the ones in trouble first; then figures, traffic, F12 itself, and attacks.
+- **The dashboard answers in this order:** a banner says how many things need somebody and which, in green, red or, without news, no
+  colour; then figures, traffic and F12 itself; then all sites in one line that opens to a tile for each, the ones in trouble first;
+  then attacks.
 - **Gauges** show a marker on a scale whose normal range is filled, so that "is this normal?" needs no reading.
 - **A sidebar** has the sections, with the pages of the current one below it. It is a menu on small screens.
 - **Quick mode** is one list of sites with one form. **Enterprise mode** adds the F5-style objects. Same components, same URLs, so switching keeps your place.
 - A bar appears whenever the draft differs from what is running, with **Review and publish**.
-- Nothing moves by itself. Keyboard use and WCAG 2.2 AA are part of "done".
+- Nothing moves by itself, except the picture of the traffic, which can be paused and rests for those who want less motion. Keyboard use and WCAG 2.2 AA are part of "done".
 - **Lines** are smooth but never rise above or fall below their points (`web/src/lib/chart.ts`), so no peak is made up.
 - **History.** Until 24 December 2026 the panels were square and black was the default. Before that this was "Obsidian & Neon": near-black with neon signals. [`design/preview.html`](design/preview.html) still shows its first version.
 

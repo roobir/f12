@@ -55,30 +55,29 @@ func NewRequest(kind string, names []string, s Subject) (*Request, error) {
 	if len(names) == 0 {
 		return nil, errors.New("enter at least one name")
 	}
-	if len(names[0]) <= 64 { // a longer one is not allowed here, and browsers only read the list of names
-		name.CommonName = names[0]
-	}
+	name.CommonName = commonName(names)
 	key, err := newKey(kind)
 	if err != nil {
 		return nil, err
 	}
-	der, err := x509.CreateCertificateRequest(rand.Reader, &x509.CertificateRequest{Subject: name, DNSNames: names}, key)
+	hosts, ips := split(names)
+	der, err := x509.CreateCertificateRequest(rand.Reader, &x509.CertificateRequest{Subject: name, DNSNames: hosts, IPAddresses: ips}, key)
 	if err != nil {
 		return nil, err
 	}
-	rawKey, err := x509.MarshalPKCS8PrivateKey(key)
+	rawKey, err := EncodeKey(key)
 	if err != nil {
 		return nil, err
 	}
 	return &Request{Kind: kind, Names: names, Subject: s,
 		CSR: string(pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE REQUEST", Bytes: der})),
-		Key: pem.EncodeToMemory(&pem.Block{Type: "PRIVATE KEY", Bytes: rawKey})}, nil
+		Key: rawKey}, nil
 }
 
 func newKey(kind string) (crypto.Signer, error) {
 	bits := map[string]int{RSA2048: 2048, RSA3072: 3072, RSA4096: 4096}[kind]
 	switch {
-	case kind == ECDSA256:
+	case kind == ECDSA256, kind == "": // certificates from before there was a choice have no kind
 		return ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
 	case kind == ECDSA384:
 		return ecdsa.GenerateKey(elliptic.P384(), rand.Reader)
@@ -116,7 +115,7 @@ func Again(chain []byte) (kind string, names []string, s Subject, err error) {
 	first := func(v []string) string { return strings.Join(v[:min(len(v), 1)], "") }
 	n := leaf.Subject
 	s = Subject{first(n.Organization), first(n.OrganizationalUnit), first(n.Locality), first(n.Province), first(n.Country)}
-	return kindOf(leaf.PublicKey), leaf.DNSNames, s, nil
+	return kindOf(leaf.PublicKey), Names(leaf), s, nil
 }
 
 // kindOf names the kind of a key, or the nearest one that F12 makes.

@@ -1,3 +1,7 @@
 # gitleaks configuration: the default rules. Findings allowed on purpose go here with a reason.
 [extend]
 useDefault = true
+
+[[allowlists]]
+description = "Ordinary requests of the filter test, with an invented session cookie"
+paths = ['''^internal/waf/exam/own\.json$''']

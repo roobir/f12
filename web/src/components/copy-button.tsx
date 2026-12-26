@@ -2,7 +2,7 @@
 import { useState } from "react";
 import { Button } from "./ui/button";
 
-export function CopyButton({ text, label }: { text: string; label: string }) {
+export function CopyButton({ text, label, look = "go" }: { text: string; label: string; look?: "go" | "plain" }) {
   const [copied, setCopied] = useState<boolean | null>(null);
   const copy = () =>
     navigator.clipboard.writeText(text).then(
@@ -11,7 +11,7 @@ export function CopyButton({ text, label }: { text: string; label: string }) {
     );
   return (
     <>
-      <Button look="go" onClick={copy}>
+      <Button look={look} onClick={copy}>
         {copied ? "Copied" : label}
       </Button>
       {copied === false && (

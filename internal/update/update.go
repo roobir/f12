@@ -7,6 +7,7 @@ import (
 	"crypto/ed25519"
 	"errors"
 	"fmt"
+	"strings"
 	"sync"
 	"time"
 
@@ -16,8 +17,9 @@ import (
 )
 
 const (
-	cacheFor        = time.Hour
 	downloadTimeout = 15 * time.Minute
+	// securityTitle is the heading in the changelog of a version that closes a security problem.
+	securityTitle = "### Security"
 )
 
 // Updater is the control-plane side of self-update; the launcher checks everything again.
@@ -46,6 +48,11 @@ type Offer struct {
 	Changelog string `json:"changelog,omitempty"`
 	// Image is a newer version that needs a new container image.
 	Image string `json:"image,omitempty"`
+	// Security says that a newer version closes a security problem, and ImageSecurity that one which needs a new image does.
+	Security      bool `json:"security,omitempty"`
+	ImageSecurity bool `json:"imageSecurity,omitempty"`
+	// CheckedAt is when F12 last asked.
+	CheckedAt int64 `json:"checkedAt"`
 
 	candidate *candidate
 }
@@ -57,18 +64,21 @@ type candidate struct {
 	artifact       release.Artifact
 }
 
-// Check looks for newer versions, at most once per hour.
-func (u *Updater) Check(ctx context.Context) (*Offer, error) {
+// Check looks for newer versions. An answer is good for an hour, or for a minute if a person asks again.
+func (u *Updater) Check(ctx context.Context, again bool) (*Offer, error) {
 	u.mu.Lock()
 	defer u.mu.Unlock()
-	return u.check(ctx)
+	if again {
+		return u.check(ctx, feed.Asked)
+	}
+	return u.check(ctx, feed.Hourly)
 }
 
-func (u *Updater) check(ctx context.Context) (*Offer, error) {
-	if u.offer != nil && time.Since(u.checked) < cacheFor {
+func (u *Updater) check(ctx context.Context, maxAge time.Duration) (*Offer, error) {
+	if u.offer != nil && time.Since(u.checked) < maxAge {
 		return u.offer, nil
 	}
-	list, err := u.list(ctx)
+	list, err := u.list(ctx, maxAge)
 	if err != nil {
 		return nil, fmt.Errorf("look for updates: %w", err)
 	}
@@ -77,21 +87,23 @@ func (u *Updater) check(ctx context.Context) (*Offer, error) {
 		if r.version.Compare(u.install.Running) <= 0 {
 			break
 		}
-		if u.install.Compatible(r.version) != nil {
-			offer.note(r.version)
-			continue
-		}
 		c, err := u.candidate(ctx, r)
-		if errors.Is(err, release.ErrNeedsImage) {
+		security := c != nil && strings.Contains(c.manifest.Changelog, securityTitle)
+		needsImage := errors.Is(err, release.ErrNeedsImage) || u.install.Compatible(r.version) != nil
+		switch {
+		case needsImage:
 			offer.note(r.version)
-			continue
-		} else if err != nil {
+			offer.ImageSecurity = offer.ImageSecurity || security
+		case offer.candidate != nil: // an older one; only whether it was about security matters
+		case err != nil:
 			return nil, err
+		default:
+			offer.Install, offer.Changelog, offer.candidate = c.manifest.Version, c.manifest.Changelog, c
 		}
-		offer.Install, offer.Changelog, offer.candidate = c.manifest.Version, c.manifest.Changelog, c
-		break
+		offer.Security = offer.Security || security
 	}
 	u.offer, u.checked = offer, time.Now()
+	offer.CheckedAt = u.checked.Unix()
 	return offer, nil
 }
 

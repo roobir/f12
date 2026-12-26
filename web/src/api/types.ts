@@ -59,6 +59,8 @@ export type Status = {
   problem?: string;
   engineUp: boolean;
   version: string;
+  /** The versions of Envoy and the attack filter, as in lib/engine.ts. */
+  engine?: string;
   launcher?: LauncherStatus;
   /** False on a control host that leaves all traffic to others. */
   localEngine: boolean;
@@ -67,17 +69,31 @@ export type Status = {
   hostsDown?: string[];
   hostsFailed?: string[];
   crowdSecProblem?: string;
+  /** What the last look for new versions found. */
+  offer?: Offer;
+  looksForUpdates: boolean;
 };
 
 export type { Host } from "./host";
 /** Lets one host join. The server shows it only once. */
 export type JoinCode = { name: string; code: string; until: number };
-export type Offer = { running: string; install?: string; changelog?: string; image?: string };
+export type Offer = {
+  running: string;
+  install?: string;
+  changelog?: string;
+  /** A version that needs a new container image. */
+  image?: string;
+  /** A newer version closes a security problem; so does one that needs a new image. */
+  security?: boolean;
+  imageSecurity?: boolean;
+  /** When F12 last asked. */
+  checkedAt: number;
+};
 
 export type Certificate = {
   id: string;
   names: string[];
-  source: "acme" | "import" | "request";
+  source: "acme" | "import" | "request" | "own" | "self";
   status: "pending" | "ready";
   /** What F12 orders it with; empty for the usual kind. */
   keyKind: string;
@@ -87,6 +103,8 @@ export type Certificate = {
   lastError: string;
   failures: number;
   retryAt: number;
+  /** Live sites with a name that it covers. */
+  sites: { id: string; name: string }[];
 };
 export type AuditEntry = { id: number; at: number; actor: string; client: string; action: string; target: string };
 
@@ -113,10 +131,12 @@ export type AttackCount = { site: string; blocked: number; learned: number; drop
 export type LiveMember = {
   host: string;
   address: string;
-  state: "healthy" | "draining" | "offline" | "failed";
+  state: "healthy" | "unchecked" | "draining" | "offline" | "failed";
   active: number;
 };
 export type LiveSite = {
+  /** The last requests all ended with 502, 503 or 504. */
+  failing?: boolean;
   perSecond: number;
   errorsPerSecond: number;
   refusedPerSecond: number;

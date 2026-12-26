@@ -2,6 +2,7 @@
 // and recognises sites that need the full editor because they use more than the form can show.
 import type { Kind, Pool, Rewrite, Site, SiteWAF, Stored } from "@/api/model";
 import { create } from "./defaults";
+import { simpleCheck } from "./health-check";
 import { isAddress } from "./hosts";
 
 export type QuickSite = {
@@ -15,6 +16,7 @@ export type QuickSite = {
 };
 
 export type Parts = { site: Stored<"sites">; pool: Stored<"pools">; rewrite?: Stored<"rewrites"> };
+type Saving = { save: Stored[]; remove: Stored[] };
 
 export type Target = { secure: boolean; host: string; port: number };
 
@@ -45,14 +47,16 @@ export function suggestsRewrite(host: string, target: Target | null): boolean {
   return target.host.includes(".") && !isAddress(target.host) && target.host !== host;
 }
 
-/** The objects to save for a form, and those that are no longer needed. */
-export function toObjects(form: QuickSite, target: Target, existing?: Parts): { save: Stored[]; remove: Stored[] } {
-  const pool = existing?.pool ?? create("pools", { name: form.host });
+/** The objects to save for a form, and those that are no longer needed. A new pool gets a simple health check. */
+export function toObjects(form: QuickSite, target: Target, monitors: Stored<"monitors">[], existing?: Parts): Saving {
+  const check = existing ? undefined : simpleCheck(monitors);
+  const pool = existing?.pool ?? create("pools", { name: form.host, monitorId: check?.monitor.id });
   const site = existing?.site ?? create("sites");
   const kept = existing?.rewrite;
   const rewrite = form.rewrite ? (kept ?? create("rewrites")) : undefined;
   const member = { address: target.host, port: target.port, weight: 1, group: 0, state: "enabled" as const };
   const save: Stored[] = [
+    ...(check?.isNew ? [check.monitor] : []),
     {
       ...pool,
       body: {
@@ -89,7 +93,7 @@ export function fromObjects(site: Stored<"sites">, draft: Draft): { form: QuickS
   const pool = draft.pools.find((p) => p.id === site.body.poolId);
   const rewrite = draft.rewrites.find((r) => r.id === site.body.rewriteId);
   const [host, ...others] = site.body.hostnames;
-  if (!pool || !host || others.length > 0 || !plainSite(site.body) || !plainPool(pool.body)) return null;
+  if (!pool || !host || others.length > 0 || !plainSite(site.body) || !plainPool(pool.body, draft)) return null;
   const shared = draft.sites.some(
     (s) => s.id !== site.id && (usesPool(s.body, pool.id) || (rewrite && s.body.rewriteId === rewrite.id)),
   );
@@ -123,10 +127,10 @@ const plainSite = (s: Site): boolean =>
   !s.maintenance &&
   !s.tlsId;
 
-const plainPool = (p: Pool): boolean =>
+const plainPool = (p: Pool, draft: Draft): boolean =>
   p.members.length === 1 &&
   p.members[0]?.state === "enabled" &&
-  !p.monitorId &&
+  (!p.monitorId || draft.monitors.find((m) => m.id === p.monitorId)?.body.kind === "tcp") &&
   !p.persistence.kind &&
   !p.upstreamTls.sni;
 

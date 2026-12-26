@@ -66,11 +66,11 @@ test("each state is told apart, and only other hosts can be removed, after askin
   expect(await screen.findByText(/Refused the newest settings: .*o such cipher/)).toBeTruthy();
   expect(screen.getByText(/Away since/)).toBeTruthy();
   expect(screen.getByText("Waiting for the newest settings")).toBeTruthy();
-  expect(screen.getByText("This control host has 0.1.0")).toBeTruthy();
+  expect(screen.getByText("0.1.0 is waiting")).toBeTruthy();
   expect(screen.getByText(/Invited, can join until/)).toBeTruthy();
   const rows = screen.getAllByRole("row");
   expect(within(rows[1] as HTMLElement).queryByRole("button", { name: "Remove" })).toBeNull();
-  const far = screen.getByText("far").closest("tr") as HTMLElement;
+  const far = screen.getAllByText("far")[0]?.closest("tr") as HTMLElement;
   await userEvent.click(within(far).getByRole("button", { name: "Remove" }));
   expect(sent).toEqual([]);
   await userEvent.click(within(far).getByRole("button", { name: "Yes, remove far" }));
@@ -86,13 +86,13 @@ test("the connection to each host is shown, and a poor one is told apart", async
     { ...edge, id: "l", name: "lost", online: false },
   ];
   open("/hosts", { ...enterprise, "GET hosts": { body: { hosts, control: [], invited: [] } } });
-  const row = async (name: string) => within((await screen.findByText(name)).closest("tr") as HTMLElement);
+  const row = async (name: string) => within((await screen.findAllByText(name))[0]?.closest("tr") as HTMLElement);
   expect((await row("edge")).getByText("Answers in 3.2 ms")).toBeTruthy();
   expect((await row("edge")).getByText(/last report 2 s ago/)).toBeTruthy();
   expect((await row("edge")).queryByText(/without an answer/)).toBeNull();
   expect((await row("far")).getByText("Answers in 49 ms")).toBeTruthy();
   expect((await row("far")).getByText("3 reports without an answer in the last 10 minutes")).toBeTruthy();
-  expect((await row("This host")).getByText("Not needed")).toBeTruthy();
+  expect((await row("This host")).getByText("This host: control and traffic")).toBeTruthy();
   expect((await row("lost")).getByText("Not connected")).toBeTruthy();
 });
 

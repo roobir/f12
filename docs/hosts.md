@@ -24,7 +24,9 @@ the connection, so a firewall needs one rule: from the host to port 8182 of the 
 - **Removing a host** ends its access at once. It keeps its last settings until you stop its container.
 - **A host that refuses new settings** stops that change for all, and F12 says which one it was. Hosts that are
   away, or had a problem of their own before, do not.
-- Update the control host first. The others follow their container image, not updates from the interface.
+- Update the control host first. **System > Versions of the hosts** then gives its version to the others, one after the other. Each host
+  checks the signature itself, and the first one that fails ends it. From 0.1.2 on, hosts can do this. An older host, another proxy
+  engine or another kind of processor needs a new container image; the page has the commands.
 
 `docker compose exec control f12 node list`, `node token create` and `node revoke` do the same without a browser.
 
@@ -46,14 +48,14 @@ On Proxmox, an all-in-one container and one proxy can share an address. Sites po
    address of the all-in-one container.
 
 - **Who has it** is on the Hosts page. It stays where it is until something changes, so it does not go back by itself.
-- **Before an update,** choose **Standby** for the host. The other one takes over at once. Connections that are open at
-  that moment, such as downloads and WebSockets, may break. Update it, then choose **Back in service**. F12 refuses to put the last working host of a group on standby.
+- **Before an update,** choose **Take out of service** for the host. The other one takes over at once. Connections that are open at
+  that moment, such as downloads and WebSockets, may break. Update it, then choose **Back in service**. F12 refuses to take the last working host of a group out of service.
 - **After a crash,** the other host has the address in about 3 seconds.
 - Without the all-in-one container the proxy keeps serving, but nobody can change settings or renew certificates.
 - Keepalived inside the containers does this with VRRP. The last number of the address is its router ID, which nothing else in the
   network may use. VRRP is not protected: any machine in this network could take the address, as it could with ARP.
 
-Standby also works with a load balancer in front of the hosts that asks port 8183.
+This also works with a load balancer in front of the hosts that asks port 8183.
 
 ## One host tries new settings first
 
