@@ -1,5 +1,6 @@
 package waf
 
+// size-exception: one table of requests, which is easier to read in one place.
 // Runs the real Core Rule Set in this process.
 
 import (
@@ -108,6 +109,13 @@ func TestBlocksAttacksAndNothingElse(t *testing.T) {
 		{"Arabic text", "POST", "/", js, `{"text":"مرحبا بكم في متجرنا، نتمنى لكم يوما سعيدا!!!! 👋👋👋👋"}`, 0},
 		{"an attack behind a broken character", "GET", "/?q=%3Cscript%FF%3Ealert(1)%3C/script%3E" + strings.Repeat("+", 40), "", "", 403},
 		{"broken JSON", "POST", "/", js, `{"a":`, 400},
+		{"JSON behind a space that is not ASCII", "POST", "/", "\u00a0" + js, `{"a":"<script>alert(1)</script>"}`, 403},
+		{"SQL with vertical tabs", "GET", "/?id=1%0bunion%0bselect%0bpassword%0bfrom%0busers", "", "", 403},
+		{"SQL on a line of its own", "GET", "/?id=hello%0a" + sqli, "", "", 403},
+		{"an attack after 1000 parameters", "POST", "/", form, strings.Repeat("a=1&", 1000) + "id=" + sqli, 400},
+		{"a file with a name in Arabic", "POST", "/", "multipart/form-data; boundary=b", upload("صورة (1).jpg", "\xff\xd8\xff harmless"), 0},
+		{"a file name inside the name of a field", "POST", "/", "multipart/form-data; boundary=b", part(`name="a; filename=shell.php; "`), 400},
+		{"a file name in EBCDIC", "POST", "/", "multipart/form-data; boundary=b", part(`name="a"; filename="a.txt"; filename*=ibm037''%A2`), 400},
 		{"JSON larger than what is inspected", "POST", "/", js, big, 0},
 		{"an attack before that point", "POST", "/", form, "id=" + sqli + "&text=" + strings.Repeat("x", 200_000), 403},
 	} {
@@ -138,6 +146,10 @@ func TestNoRulesIsAnError(t *testing.T) {
 	if _, err := Load(site(model.WAFBlock), model.DefaultWAFProfile, f); err == nil {
 		t.Error("a filter whose files are missing was accepted")
 	}
+}
+
+func part(header string) string {
+	return "--b\r\nContent-Disposition: form-data; " + header + "\r\n\r\nx\r\n--b--\r\n"
 }
 
 func upload(name, content string) string {

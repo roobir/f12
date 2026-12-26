@@ -7,8 +7,6 @@ import (
 	"context"
 	"encoding/json"
 	"net"
-	"regexp"
-	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -55,36 +53,13 @@ func (w *writer) Write(log plugintypes.AuditLog) error {
 	if w.line == nil {
 		return nil // only checking settings
 	}
-	e := describe(log)
+	e, decided := describe(log)
+	if !decided {
+		return nil
+	}
 	e.Site, e.Trial = w.site, w.trial
 	w.line.send(e)
 	return nil
-}
-
-var scoreRE = regexp.MustCompile(`Total Score: (\d+)`)
-
-// Rules in these ranges only add up scores, or belong to F12.
-func isBookkeeping(id int) bool { return id >= 949000 && id < 950000 || id >= 980000 || id < 200000 }
-
-func describe(log plugintypes.AuditLog) *Event {
-	t := log.Transaction()
-	path, _, _ := strings.Cut(t.Request().URI(), "?")
-	e := &Event{At: t.UnixTimestamp() / int64(time.Millisecond), Request: t.ID(), Client: t.ClientIP(), Host: t.ServerID(),
-		Method: t.Request().Method(), Path: path, Blocked: t.IsInterrupted(), Rules: []Rule{}}
-	for _, m := range log.Messages() {
-		d := m.Data()
-		if s := scoreRE.FindStringSubmatch(d.Msg()); s != nil && d.ID() >= 949000 {
-			e.Score, _ = strconv.Atoi(s[1])
-		}
-		if isBookkeeping(d.ID()) || len(e.Rules) == maxRules {
-			continue
-		}
-		r := Rule{ID: d.ID(), Message: d.Msg(), Severity: d.Severity().String()}
-		r.Target, r.Value = matched(d.Data())
-		e.Rules = append(e.Rules, r)
-	}
-	limited := e.Limited()
-	return &limited
 }
 
 // line is the connection to F12.

@@ -17,9 +17,10 @@ KEYS=(
 	"2zn+R9Gf2Kr9t+OHa2BdO8FETmvlXg59r5mLCGQkgzM="
 )
 RELEASES=https://github.com/roobir/f12/releases
+RESOLV_CONF=${RESOLV_CONF:-/etc/resolv.conf} # another file in the tests
 
 action=create ctid='' name='' role='' cores='' memory='' disk='' storage='' templates='' bridge='' vlan=''
-ip='' gateway='' version='' package='' code_file='' shared='' pair='' ask=yes style='' reply='' created=''
+ip='' gateway='' dns='' search='' version='' package='' code_file='' shared='' pair='' ask=yes style='' reply='' created=''
 work=$(mktemp -d)
 
 usage() {
@@ -43,6 +44,8 @@ usage() {
 		  --vlan N             VLAN tag (default: none)
 		  --ip ADDRESS/PREFIX  fixed address, such as 192.0.2.10/24 (default: DHCP)
 		  --gateway ADDRESS    needed with --ip
+		  --dns "ADDRESS ..."  up to three DNS servers, with --ip (default: those of the Proxmox host)
+		  --search-domain NAME with --ip; or none (default: the one of the Proxmox host)
 		  --shared ADDRESS     a free address that this container shares with a second one;
 		                       whichever works has it (default: none)
 		  --version X.Y.Z      another release than the latest
@@ -129,6 +132,17 @@ pair_address() {
 	if [[ -z $1 || $1 == none || $1 == off ]]; then echo "a pair needs an address that both containers share" && return 1; fi
 	shared_address "$1"
 }
+dns_servers() {
+	local one
+	local -a all
+	read -ra all <<<"${1//,/ }"
+	if [ ${#all[@]} = 0 ] || [ ${#all[@]} -gt 3 ]; then echo "enter one to three DNS servers (--dns)" && return 1; fi
+	for one in "${all[@]}"; do
+		[[ $one =~ ^([0-9]{1,3}\.){3}[0-9]{1,3}$ || $one =~ ^[0-9a-fA-F]*:[0-9a-fA-F.:]+$ ]] || { echo "\"$one\" is not the address of a DNS server" && return 1; }
+		[[ $one != 127.* && $one != ::1 ]] || { echo "$one would be the container itself; enter an address in the network" && return 1; }
+	done
+}
+search_domains() { [[ $1 =~ ^[A-Za-z0-9]([A-Za-z0-9.\ -]*[A-Za-z0-9])?$ ]] || { echo "\"$1\" is not a domain; use a name such as example.com, or none" && return 1; }; }
 plain_address() { [[ $1 =~ ^[0-9a-fA-F.:]+$ ]] || { echo "a fixed address needs a gateway (--gateway)" && return 1; }; }
 
 read_options() {
@@ -167,6 +181,8 @@ read_options() {
 		--vlan) vlan=$2 ;;
 		--ip) ip=$2 ;;
 		--gateway) gateway=$2 ;;
+		--dns) dns=$2 ;;
+		--search-domain) search=$2 ;;
 		--shared) shared=$2 ;;
 		--version) version=${2#v} ;;
 		--package) package=$2 ;;
@@ -231,6 +247,29 @@ bridges() {
 	} | { grep -vE '^(fwbr|docker|br-|virbr)' || true; } | sort -u
 }
 
+# host_dns and host_search print what the Proxmox host uses. An address of the host itself, such as
+# 127.0.0.1, is of no use in a container.
+host_dns() { awk '$1 == "nameserver" && $2 ~ /^[0-9a-fA-F.:]+$/ && $2 !~ /^(127\.|::1$)/ && n < 3 { printf "%s%s", (n++ ? " " : ""), $2 }' "$RESOLV_CONF" 2>/dev/null || true; }
+host_search() {
+	awk '$1 == "search" || $1 == "domain" {
+			found = ""
+			for (i = 2; i <= NF && $i !~ /^[#;]/; i++) { sub(/\.$/, "", $i); if ($i != "") found = found (found == "" ? "" : " ") $i }
+		}
+		END { print (found == "" ? "none" : found) }' "$RESOLV_CONF" 2>/dev/null || echo none
+}
+
+choose_dns() {
+	local all
+	if [ "$ip" = dhcp ]; then
+		[ -z "$dns$search" ] || fail "--dns and --search-domain need a fixed address (--ip); otherwise DHCP gives them out"
+		return 0
+	fi
+	question dns "DNS servers\n\nUp to three, with a space between them. All of them must know your internal names, because F12 may use any of them." "$(host_dns)" dns_servers
+	read -ra all <<<"${dns//,/ }"
+	dns=${all[*]}
+	detail question search "Search domain, or none" "$(host_search)" search_domains
+}
+
 choose_network() {
 	local usual one
 	local -a list=()
@@ -249,6 +288,7 @@ choose_network() {
 	fi
 	detail question ip "Address with prefix, such as 192.0.2.10/24" dhcp fixed_address
 	[ "$ip" = dhcp ] || question gateway "Gateway" "" plain_address
+	choose_dns
 	[ "$role" != control ] || shared=none
 	case $pair in
 	first) question shared "Shared address of the pair\n\nYour sites point to this address, and whichever container works has it. Choose a free one in the same network, which DHCP does not give out." "" pair_address ;;
@@ -325,9 +365,9 @@ choose() {
 	choose_network
 	[ "$role" != proxy ] || choose_code
 	[ "$ask" = yes ] || return 0
-	local gate='' both="$shared, with the other container of the pair"
+	local gate='' names="from DHCP" both="$shared, with the other container of the pair"
 	[ "$shared" != none ] || both="none"
-	[ "$ip" = dhcp ] || gate=" through $gateway"
+	[ "$ip" = dhcp ] || gate=" through $gateway" names="$dns (search domain: $search)"
 	dialog --yes-button Create --no-button Cancel --yesno "Create this container?
 
   Runs       $(in_words)
@@ -336,11 +376,13 @@ choose() {
   Storage    $storage (template on $templates)
   Network    $bridge, VLAN $vlan
   Address    $ip$gate
-  Shared     $both" 17 74
+  DNS        $names
+  Shared     $both" 19 76
 }
 
 create() {
 	local template net
+	local -a names=()
 	template=$(pveam list "$templates" | awk '/debian-13-standard/ { print $1 }' | sort -V | tail -1)
 	if [ -z "$template" ]; then
 		say "Downloading the Debian 13 template"
@@ -353,10 +395,15 @@ create() {
 	net=name=eth0,bridge=$bridge,ip=$ip
 	[ "$ip" = dhcp ] || net+=,gw=$gateway
 	[ "$vlan" = none ] || net+=,tag=$vlan
+	if [ "$ip" != dhcp ]; then
+		names=(--nameserver "$dns")
+		# Without a search domain of its own, the container gets the one of the host. "invalid" never exists (RFC 2606).
+		if [ "$search" != none ]; then names+=(--searchdomain "$search"); elif [ "$(host_search)" != none ]; then names+=(--searchdomain invalid); fi
+	fi
 	say "Creating container $ctid ($name)"
 	# Debian 13 needs nesting for the protection that systemd gives its services.
 	pct create "$ctid" "$template" --hostname "$name" --unprivileged 1 --features nesting=1 --ostype debian \
-		--cores "$cores" --memory "$memory" --swap 512 --rootfs "$storage:$disk" --net0 "$net" --onboot 1 \
+		--cores "$cores" --memory "$memory" --swap 512 --rootfs "$storage:$disk" --net0 "$net" "${names[@]}" --onboot 1 \
 		--description "F12 reverse proxy ($role). Administration: port 8181" >/dev/null
 	created=$ctid
 	pct start "$ctid"
@@ -365,7 +412,8 @@ create() {
 		pct exec "$ctid" -- getent hosts deb.debian.org >/dev/null 2>&1 && break
 		sleep 1
 	done
-	pct exec "$ctid" -- getent hosts deb.debian.org >/dev/null || fail "the container cannot look up names; check bridge, VLAN and address"
+	pct exec "$ctid" -- getent hosts deb.debian.org >/dev/null ||
+		fail "the container cannot look up names${dns:+ with DNS server $dns}; check it, and the bridge, VLAN, address and gateway"
 	say "Updating Debian"
 	pct exec "$ctid" -- sh -c 'export DEBIAN_FRONTEND=noninteractive LC_ALL=C
 		apt-get update -qq && apt-get -y -qq full-upgrade && apt-get -y -qq install --no-install-recommends ca-certificates nftables' \

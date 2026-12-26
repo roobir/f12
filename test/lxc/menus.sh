@@ -20,6 +20,8 @@ sed 1d "$FAKE/answers" >"$FAKE/rest" && mv "$FAKE/rest" "$FAKE/answers"
 printf '%s' "$answer" >&2
 WHIPTAIL
 chmod 755 "$FAKE/bin/id" "$FAKE/bin/whiptail"
+export RESOLV_CONF=$FAKE/resolv.conf
+printf 'search lab.example. # home\nnameserver 127.0.0.1\nnameserver 192.0.2.53\n' >"$RESOLV_CONF"
 
 wrong() {
 	echo "FAIL  $*"
@@ -54,10 +56,25 @@ shows "Runs       everything: settings and traffic"
 shows "Shared     192.0.2.20, with the other container of the pair"
 echo "ok    the first of a pair needs a shared address"
 
-menus "" first own 120 f12 2 2048 8 local local vmbr1 none fixed 192.0.2.10/24 192.0.2.1 192.0.2.10 192.0.2.1 192.0.2.20
+menus "" first own 120 f12 2 2048 8 local local vmbr1 none fixed 192.0.2.10/24 192.0.2.1 192.0.2.53 lab.example 192.0.2.10 192.0.2.1 192.0.2.20
 [ "$(grep -c 'of this container or of the gateway' "$FAKE/screens")" = 2 ] || wrong "an address that is taken"
 shows "Address    192.0.2.10/24 through 192.0.2.1"
 echo "ok    the shared address is another one than those of the container and the gateway"
+
+menus "" solo own 120 f12 2 2048 8 local local vmbr1 none fixed 192.0.2.10/24 192.0.2.1 127.0.0.1 "" 192.0.2.300x "192.0.2.53, 2001:db8::53" none
+shows "because F12 may use any of them. 16 70 192.0.2.53"
+shows "Search domain, or none 16 70 lab.example"
+shows "127.0.0.1 would be the container itself"
+shows "enter one to three DNS servers"
+shows '"192.0.2.300x" is not the address of a DNS server'
+shows "DNS        192.0.2.53 2001:db8::53 (search domain: none)"
+menus "--ip 192.0.2.10/24 --gateway 192.0.2.1" solo quick local local vmbr1 192.0.2.53
+hides "Search domain, or none"
+shows "DNS        192.0.2.53 (search domain: lab.example)"
+menus "" solo own 120 f12 2 2048 8 local local vmbr1 none dhcp
+hides "DNS servers"
+shows "DNS        from DHCP"
+echo "ok    DNS servers are asked with a fixed address, and start with those of the host"
 
 menus "" second quick local local vmbr1 192.0.2.20 f12join_test
 shows "Enter the same one as for the first container"
