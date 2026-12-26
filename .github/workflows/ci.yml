@@ -90,6 +90,7 @@ jobs:
         run: |
           docker run -d --name postgres --network f12 -e POSTGRES_USER=f12 -e POSTGRES_PASSWORD="$GITHUB_SHA" "$POSTGRES_IMAGE" -c max_connections=300
           for _ in $(seq 60); do docker exec postgres pg_isready -q -h 127.0.0.1 -U f12 && break; sleep 1; done
+          # shellcheck disable=SC2016 # the quotes are meant for the shell in the container
           $RUN -e F12_TEST_POSTGRES_PASSWORD="$GITHUB_SHA" -e F12_TEST_POSTGRES="postgres://f12@postgres/f12?sslmode=disable" "$GO_IMAGE" sh -ec '
             go test -tags no_fs_access -race -p 2 $(go list -tags no_fs_access -f "{{if .TestImports}}{{.ImportPath}} {{join .TestImports \" \"}}{{end}}" ./internal/... |
               grep -E "store/(storetest|pgtest)" | cut -d" " -f1)'
