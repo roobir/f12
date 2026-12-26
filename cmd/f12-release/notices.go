@@ -54,8 +54,9 @@ func parts(ctx context.Context, root string) ([]part, error) {
 			apache = module.files // the same project and the same licence as Envoy itself
 		}
 	}
+	envoy, _, _ := strings.Cut(strings.TrimPrefix(read("ENGINE"), "envoy-"), "-coraza-")
 	all := slices.Concat([]part{
-		{"Envoy", strings.TrimPrefix(read("ENGINE"), "envoy-"), "https://github.com/envoyproxy/envoy", apache},
+		{"Envoy", envoy, "https://github.com/envoyproxy/envoy", apache},
 		{"JetBrains Mono", "", "https://github.com/JetBrains/JetBrainsMono", []string{filepath.Join(root, "docs/design/fonts/LICENSE-JetBrainsMono")}},
 		{"Go standard library", strings.TrimPrefix(runtime.Version(), "go"), "https://go.dev", []string{filepath.Join(goRoot(ctx), "LICENSE")}},
 	}, modules, packages)

@@ -33,7 +33,11 @@ healthy() (
 
 starts() {
 	for _ in $(seq 90); do
-		healthy && return 0
+		if healthy; then
+			# Keepalived keeps asking the version it started with, whose folder a later update removes.
+			! systemctl is-active --quiet keepalived || systemctl reload keepalived
+			return 0
+		fi
 		sleep 1
 	done
 	return 1
@@ -61,7 +65,7 @@ if [ ! -f "$settings" ]; then
 	id f12 >/dev/null 2>&1 || useradd --system --user-group --home-dir /var/lib/f12 --shell /usr/sbin/nologin f12
 	install -d -m 0755 /etc/f12
 	{
-		echo "# Settings of F12; see the README. Restart after a change: systemctl restart f12"
+		echo "# Settings of F12; see docs/operation.md. Restart after a change: systemctl restart f12"
 		echo "F12_MODE=$role"
 		echo "F12_DATA=/var/lib/f12"
 		echo "F12_RUN=/run/f12"

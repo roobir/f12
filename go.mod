@@ -4,7 +4,7 @@ go 1.27.5
 
 require (
 	filippo.io/age v1.4.0
-	github.com/corazawaf/coraza/v3 v3.8.1
+	github.com/corazawaf/coraza/v3 v3.9.0
 	github.com/envoyproxy/envoy/source/extensions/dynamic_modules v0.0.0-20261027011328-b2d89e0ae539
 	github.com/envoyproxy/go-control-plane v0.14.0
 	github.com/envoyproxy/go-control-plane/envoy v1.40.1-0.20261014170222-9c4befd3c419
@@ -14,7 +14,7 @@ require (
 	github.com/google/uuid v1.6.0
 	github.com/jackc/pgx/v5 v5.13.0
 	github.com/quic-go/quic-go v0.67.0
-	github.com/tetratelabs/built-on-envoy/extensions/composer v0.17.0
+	github.com/tetratelabs/built-on-envoy/extensions/composer v0.18.0
 	github.com/wasilibs/go-re2 v1.13.0
 	golang.org/x/crypto v0.61.0
 	golang.org/x/mod v0.44.0
@@ -24,7 +24,6 @@ require (
 	google.golang.org/grpc v1.85.0
 	google.golang.org/protobuf v1.36.12
 	modernc.org/sqlite v1.64.0
-	rsc.io/binaryregexp v0.2.0
 )
 
 require (
@@ -35,10 +34,10 @@ require (
 	github.com/bodgit/tsig v1.3.1 // indirect
 	github.com/cenkalti/backoff/v5 v5.0.3 // indirect
 	github.com/cncf/xds/go v0.0.0-20260202195803-dba9d589def2 // indirect
-	github.com/corazawaf/coraza-coreruleset/coraza/v3 v3.8.1 // indirect
-	github.com/corazawaf/coraza-coreruleset/crs/v4 v4.31.0 // indirect
-	github.com/corazawaf/coraza-coreruleset/lts/v4 v4.25.2 // indirect
-	github.com/corazawaf/libinjection-go v0.3.3 // indirect
+	github.com/corazawaf/coraza-coreruleset/coraza/v3 v3.9.0 // indirect
+	github.com/corazawaf/coraza-coreruleset/crs/v4 v4.32.0 // indirect
+	github.com/corazawaf/coraza-coreruleset/lts/v4 v4.25.3 // indirect
+	github.com/corazawaf/libinjection-go v0.3.7 // indirect
 	github.com/dustin/go-humanize v1.1.0 // indirect
 	github.com/envoyproxy/go-control-plane/ratelimit v0.1.0 // indirect
 	github.com/envoyproxy/protoc-gen-validate v1.3.3 // indirect
@@ -92,5 +91,6 @@ require (
 	modernc.org/libc v1.80.1 // indirect
 	modernc.org/mathutil v1.7.1 // indirect
 	modernc.org/memory v1.12.1 // indirect
+	rsc.io/binaryregexp v0.2.0 // indirect
 	software.sslmate.com/src/go-pkcs12 v0.7.4 // indirect
 )

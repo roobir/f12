@@ -22,7 +22,7 @@ import (
 )
 
 // strictest turns on every rule and all optional limits, without blocking.
-const strictest = `SecAction "id:100900,phase:1,t:none,noauditlog,setvar:tx.crs_validate_utf8_encoding=1,setvar:tx.arg_name_length=100,` +
+const strictest = `SecAction "id:100900,phase:1,t:none,nolog,noauditlog,setvar:tx.crs_validate_utf8_encoding=1,setvar:tx.arg_name_length=100,` +
 	`setvar:tx.arg_length=400,setvar:tx.total_arg_length=64000,setvar:tx.max_num_args=255,setvar:tx.max_file_size=64100,setvar:tx.combined_file_sizes=65535"`
 
 func (in ftwInput) send(w coraza.WAF) []int {

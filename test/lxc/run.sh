@@ -59,6 +59,8 @@ refused "is not a number" bash "$script" --yes --memory 2G
 refused "there is no file /nowhere" bash "$script" --package /nowhere
 refused "no terminal for the menus" setsid bash "$script"
 refused "needs a gateway" bash "$script" --yes --ip 192.0.2.10/24
+refused "need a fixed address" bash "$script" --yes --dns 192.0.2.53
+refused "one to three DNS servers" bash "$script" --yes --ip 192.0.2.10/24 --gateway 192.0.2.1 --dns "192.0.2.1 192.0.2.2 192.0.2.3 192.0.2.4"
 if grep -q '^pct create' "$FAKE/calls"; then wrong "a refused run created a container"; fi
 
 out=$(bash "$script" --yes)
@@ -80,12 +82,19 @@ pass "ports 80 and 443 answer here and from another machine"
 [ "$(f12 version | head -1 | grep -c "$(cat VERSION)")" = 1 ] || wrong "f12 version says $(f12 version)"
 pass "no rights, and the f12 command works"
 
+# Stands in for Keepalived, and writes down which version it finds when it is reloaded.
+printf '%s\n' '[Service]' 'ExecStart=/bin/sleep infinity' "ExecReload=/bin/sh -c 'readlink /opt/f12/current >/run/f12-reloaded'" >/etc/systemd/system/keepalived.service
+systemctl daemon-reload && systemctl restart keepalived
+
 key=$(sha256sum /var/lib/f12/secrets.key)
 systemctl restart f12-ports f12
 bash "$script" update 120 --version "$(cat VERSION)" >/dev/null
 [ "$key" = "$(sha256sum /var/lib/f12/secrets.key)" ] || wrong "the update lost the data"
 [ "$(find /opt/f12 -mindepth 1 -maxdepth 1 -type d | wc -l)" = 1 ] || wrong "the same package was stored twice"
 pass "updating to the same version changes nothing"
+[ "$(cat /run/f12-reloaded 2>/dev/null)" = "$(readlink /opt/f12/current)" ] || wrong "Keepalived still asks the version before the update"
+pass "Keepalived asks the new version after an update"
+systemctl stop keepalived && rm /etc/systemd/system/keepalived.service /run/f12-reloaded && systemctl daemon-reload
 
 mkdir "$FAKE/next" && tar -xzf "$package" -C "$FAKE/next"
 echo 99.0.0 >"$FAKE/next/VERSION" && printf '#!/bin/sh\nexit 1\n' >"$FAKE/next/lib/f12"
@@ -98,7 +107,10 @@ echo 0.0.1 >"$FAKE/next/VERSION" && pack "$FAKE/old.tar.gz"
 refused "0.0.1 is older" bash "$script" update 120 --package "$FAKE/old.tar.gz"
 
 clean
-bash "$script" --yes --role control --package "$package" >/dev/null
+printf 'search lab.example\nnameserver 192.0.2.53\n' >"$FAKE/resolv.conf"
+RESOLV_CONF=$FAKE/resolv.conf bash "$script" --yes --role control --package "$package" --ip 192.0.2.10/24 --gateway 192.0.2.1 --search-domain none >/dev/null
+grep -q '^pct create .*ip=192.0.2.10/24,gw=192.0.2.1 --nameserver 192.0.2.53 --searchdomain invalid --onboot' "$FAKE/calls" || wrong "$(grep '^pct create' "$FAKE/calls" | tail -1)"
+pass "a fixed address with the DNS server of the host, and no search domain"
 grep -qx F12_MODE=control-plane /etc/f12/f12.env || wrong "not a control host"
 if pgrep -x envoy >/dev/null; then wrong "a control host runs Envoy"; fi
 pass "control host"

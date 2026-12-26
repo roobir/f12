@@ -5,6 +5,33 @@ the versions follow [SemVer](https://semver.org).
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-12-26
+
+**A security update of the attack filter. Install it soon.** Coraza 3.9.0 closes 117 vulnerabilities, five of them high. Many let a request
+hide an attack from the filter; others cost much processor time.
+
+**Check for updates cannot install this version,** because the filter is part of the proxy itself. Use the new image, or
+`f12-lxc.sh update ID` on Proxmox; the README has the commands. It interrupts the traffic of that host for a moment. Settings and data stay.
+
+### Security
+- Coraza 3.9.0 instead of 3.8.1
+- Patterns of rules now see every value byte by byte, also short ones. A few letters that are not Latin could hide an attack
+- A vertical tab counts as a space, and `^` and `$` are the ends of the whole value, not of a line
+- JSON and XML are also recognised behind a space that is not ASCII, and two more ways to hide the name of an uploaded file are refused
+
+### Added
+- The Proxmox script asks for the DNS servers of a container with a fixed address, and shows them before it creates
+  anything. Until now, the container silently got those of the Proxmox host. Also as `--dns` and `--search-domain`
+
+### Fixed
+- On Proxmox, a pair stopped noticing a problem of F12 after its second update: the shared address no longer moved, also not with **Standby**.
+  Installing this version repairs it
+
+### Changed
+- The filter is stricter with forms, uploads and XML that programs could read in different ways, so look at **Attacks** in the days after
+  the update. XML with more than 1,000 values is refused, as JSON and forms already were
+- The README is short now; the details are in `docs/`
+
 ## [0.1.0] - 2026-12-25
 
 The first public release.

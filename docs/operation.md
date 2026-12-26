@@ -1,0 +1,96 @@
+# Running F12
+
+Settings of the container, certificates, scripts, events and moving an installation.
+
+## Settings of the container
+
+All are optional.
+
+| Setting | Purpose |
+|---|---|
+| `F12_ENCRYPTION_KEY_FILE` | File with your own key (`openssl rand -base64 32`). Default: generated in `/data/secrets.key` |
+| `F12_DISABLE_SELF_UPDATE=true` | Only update by replacing the image |
+| `F12_UPDATE_SOURCE` | Address of a release list on an internal mirror |
+
+**Back up `/data`**: it holds the configuration, the certificates and, by default, the encryption key.
+
+Locked out? `docker compose exec f12 f12 reset-password NAME` prints a temporary password and turns one-time codes off for that user.
+
+To build the image yourself: `docker build -f deploy/docker/Dockerfile --target aio -t ghcr.io/roobir/f12-aio:0.1 .`
+
+## Certificates
+
+F12 orders and renews certificates from Let's Encrypt by itself, as soon as it can create records at your DNS provider.
+
+- **Domains at several DNS services:** the first provider looks after all domains. **Add provider for a domain** names others,
+  for example `example.org` at deSEC. The most specific domain wins, one certificate can have names from several of
+  them, and renewals choose in the same way.
+- **Your own authority:** **Create request (CSR)** makes a key, which never leaves F12, and a request to hand over. Load the
+  signed certificate there when it arrives. Before it ends, F12 reminds you to ask for the next one.
+- **Kind of key:** ECDSA P-256 unless you choose ECDSA P-384 or RSA 2048, 3072 or 4096, for orders and for requests.
+  Renewals make a new key of the same kind. To change the kind, order the names again and delete the old certificate.
+
+## Scripts
+
+A script changes requests and answers in ways that no setting covers, like an iRule on an F5. It is written in Lua, as Envoy
+understands it. Create one under **Sites > Scripts** or with **New** on the page of a site: start from a template, and see
+beside it what it does to an example while you type. Then choose it on the site and publish.
+
+```lua
+function envoy_on_request(h)                       -- before the app gets the request
+  if h:headers():get(":path") == "/robots.txt" then
+    h:respond({ [":status"] = "200" }, "User-agent: *\nDisallow: /\n")
+  end
+end
+
+function envoy_on_response(h)                      -- before the visitor gets the answer
+  h:headers():remove("server")
+end
+```
+
+- A site runs up to five scripts, in the order you choose. They run after the request limits, the attack filter and the
+  sign-in, so a script cannot let anybody in.
+- A script cannot open files, start programs or call other systems. It is stopped when it runs for too long. It is
+  still a program in the path of every request: only operators can write one, and they should know what it does.
+- If a script fails, the request goes on without it, unless **Refuse the request if the script fails** is on. The event log
+  then shows `SCRIPT_FAILED`, and the container log names the script and the line.
+- A trial has no request body. `h:body()` and similar calls only work with real traffic.
+
+## Health and events
+
+The dashboard shows processor, memory and disk, whether F12 can save, and what needs attention. **Operations > Event log** keeps
+when each problem began and ended. The same lines go to the container log, so a log collector can already forward them to
+syslog. F12 does not send syslog itself yet.
+
+| Code | Meaning |
+|---|---|
+| `HOST_JOINED`, `HOST_REMOVED` | News about hosts, with severity `info`; these are no problems |
+| `ENGINE_DOWN`, `HOST_LOST`, `HOST_FAILED` | A proxy does not run, or a host is away or refused settings |
+| `SITE_DOWN`, `SERVER_DOWN`, `ERROR_RATE_HIGH` | No server of a site answers, one server does not, or 5% of requests fail |
+| `ATTACK_WAVE`, `CROWDSEC_LOST` | Many attacks on a site within five minutes; no news from CrowdSec |
+| `SCRIPT_FAILED`, `CONFIG_PROBLEM` | A script fails on some requests; the live settings have a problem |
+| `CERT_EXPIRING`, `CERT_FAILED` | A certificate ends soon, or could not be ordered |
+| `DISK_LOW`, `MEMORY_HIGH`, `CPU_HIGH`, `DATABASE_FAILED` | F12 itself is in trouble |
+
+## Move or copy an installation
+
+**System > Export** makes one encrypted file with the sites and other settings, the certificates with their keys,
+client secrets of sign-in providers and the DNS account. **System > Import** on another F12 shows what is in it and loads it as a draft, which goes live when
+you publish it. Users, hosts and the history stay behind. Nobody can open the file without its passphrase.
+
+- Certificates and a DNS account that already exist there always stay; F12 lists what it left out.
+- **A copy for testing** starts with every pool member switched off and never renews certificates. Health checks still
+  reach the servers, so remove the monitors or keep the copy on a separate network if that matters.
+
+Without a browser:
+
+```sh
+docker compose exec f12 f12 bundle export -out /data/f12.bundle   # asks for a passphrase
+docker compose cp f12:/data/f12.bundle .                          # then delete it from /data
+docker compose exec f12 f12 bundle import -replace /data/f12.bundle
+```
+
+## Colours
+
+Below the menu everyone can choose their colours: deep slate (the default), black, light, dark green or dark blue. The browser remembers it.
+Whatever is normal stays grey. Amber needs a look, red is broken.

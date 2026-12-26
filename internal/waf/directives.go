@@ -38,8 +38,10 @@ func (in Installation) Filters() []Filter {
 	return out
 }
 
-// base prepares every request. Binary bodies are not inspected: the Core Rule Set would read them as
-// a form, and find attacks in noise.
+// base prepares every request. It follows coraza.conf-recommended of Coraza 3.9.0; compare them when
+// Coraza is updated, as some of its security fixes are only there. A backend may skip what stands
+// before the content type, such as a space that is not ASCII, so the patterns do the same.
+// Binary bodies are not inspected: the Core Rule Set would read them as a form, and find attacks in noise.
 // "nolog" matters: the module would otherwise print matched text, passwords included, to the
 // container log.
 const base = `SecRxPreFilter Off
@@ -52,14 +54,16 @@ SecDefaultAction "phase:2,nolog,auditlog,pass"
 SecDefaultAction "phase:3,nolog,auditlog,pass"
 SecDefaultAction "phase:4,nolog,auditlog,pass"
 SecDefaultAction "phase:5,nolog,auditlog,pass"
-SecRule REQUEST_HEADERS:Content-Type "@rx (?i)^(?:application(?:/soap\+|/)|text/)xml" "id:200000,phase:1,t:none,noauditlog,ctl:requestBodyProcessor=XML"
-SecRule REQUEST_HEADERS:Content-Type "@rx (?i)^application/(?:[a-z0-9.-]+\+)?json" "id:200001,phase:1,t:none,noauditlog,ctl:requestBodyProcessor=JSON"
+SecRule REQUEST_HEADERS:Content-Type "@rx (?i)^[^a-z]*(?:application(?:/soap\+|/)|text/)xml" "id:200000,phase:1,t:none,noauditlog,ctl:requestBodyProcessor=XML"
+SecRule REQUEST_HEADERS:Content-Type "@rx (?i)^[^a-z]*application/(?:[^\s;,]*\+)?json" "id:200001,phase:1,t:none,noauditlog,ctl:requestBodyProcessor=JSON"
 SecRule REQUEST_HEADERS:Content-Type "@rx (?i)^(?:image/(?:png|jpeg|gif|webp|avif|heic)|audio/|video/|application/(?:octet-stream|grpc|x-protobuf|protobuf|pdf|zip|gzip|x-gzip|x-tar|vnd\.docker\.image|vnd\.oci\.image\.layer))" "id:200010,phase:1,t:none,noauditlog,ctl:requestBodyAccess=Off"
 SecRule URI_PARSE_ERROR "@eq 1" "id:200009,phase:1,t:none,deny,status:400,severity:2,msg:'The address could not be read'"
+SecRule ARGUMENTS_LIMIT_REACHED "@eq 1" "id:200004,phase:2,t:none,deny,status:400,severity:2,msg:'More than 1000 parameters'"
 SecRule INBOUND_DATA_ERROR "@eq 0" "id:200002,phase:2,t:none,deny,status:400,severity:2,msg:'The request body could not be read',chain"
   SecRule REQBODY_ERROR "!@eq 0" "t:none"
 SecRule MULTIPART_STRICT_ERROR "!@eq 0" "id:200003,phase:2,t:none,deny,status:400,severity:2,msg:'The uploaded form is malformed'"
-SecRule ARGUMENTS_LIMIT_REACHED "@eq 1" "id:200004,phase:2,t:none,deny,status:400,severity:2,msg:'More than 1000 parameters'"
+SecRule MULTIPART_PART_HEADERS "@rx (?i)\bname\s*=\s*\x22(?:[^\x22\x5c]|\x5c.)*?\x5c?\bfilename\*?\s*=" "id:200006,phase:2,t:none,deny,status:400,severity:2,msg:'The name of a form field hides the name of a file'"
+SecRule MULTIPART_FILENAME_CHARSET "!@rx ^(?:utf-8|iso-8859-1|us-ascii)$" "id:200007,phase:2,t:none,t:lowercase,deny,status:400,severity:2,msg:'The name of a file is written in an unusual character set'"
 SecAuditEngine RelevantOnly
 SecAuditLogRelevantStatus "^(?:400|403|413)$"
 SecAuditLogParts AKZ
