@@ -1,7 +1,7 @@
 // Certificates that F12 signs itself, and looking into them.
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { expect, test } from "vitest";
+import { expect, test, vi } from "vitest";
 import { open } from "@/test-api";
 
 const detail = {
@@ -78,6 +78,20 @@ test("a certificate says what visitors get from each host", async () => {
   expect(await dialog.findByText("AB:CD")).toBeTruthy();
   expect(await dialog.findByText("This certificate, for 1 name")).toBeTruthy();
   expect(dialog.getByText(/on f12-2: Another certificate/)).toBeTruthy();
+});
+
+test("a page that fails leaves the menu and the other pages alone", async () => {
+  vi.spyOn(console, "error").mockImplementation(() => undefined);
+  open("/certificates", {
+    ...base,
+    "GET authority": { body: { exists: false } },
+    "GET certificates": { body: [certificate] },
+    "GET certificates/c": { body: { ...certificate, chain: [{ ...detail, names: null }] } },
+  });
+  await userEvent.click(await screen.findByRole("button", { name: "Look into *.home.example" }));
+  expect(await screen.findByText("This page has a fault and cannot be shown.")).toBeTruthy();
+  await userEvent.click(screen.getByRole("link", { name: "Dashboard" }));
+  await waitFor(() => expect(screen.queryByText("This page has a fault and cannot be shown.")).toBeNull());
 });
 
 test("an import shows what is in it, and refuses a key that does not fit", async () => {

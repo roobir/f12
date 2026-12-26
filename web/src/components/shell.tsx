@@ -1,6 +1,8 @@
 // The frame around every page: the sidebar, notices, unpublished changes, and the page itself. What is on a page asks
 // how wide the page is ("@5xl:"), not the window, since the sidebar takes a part of that.
 import type { ReactNode } from "react";
+import { useLocation } from "wouter";
+import { Crash } from "./crash";
 import { DraftBar } from "./draft-bar";
 import { Notices } from "./notices";
 import { Sidebar } from "./sidebar";
@@ -18,7 +20,13 @@ export const Shell = ({ children }: { children: ReactNode }) => (
     >
       <Notices />
       <DraftBar />
-      {children}
+      <Page>{children}</Page>
     </main>
   </div>
 );
+
+/** Another address starts afresh, so a page that failed does not take the next one with it. */
+function Page({ children }: { children: ReactNode }) {
+  const [location] = useLocation();
+  return <Crash key={location}>{children}</Crash>;
+}

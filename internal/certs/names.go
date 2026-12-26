@@ -19,7 +19,7 @@ const MaxNames = 100
 
 // Names returns what a certificate is valid for.
 func Names(c *x509.Certificate) []string {
-	out := slices.Clone(c.DNSNames)
+	out := append([]string{}, c.DNSNames...) // never nil: an authority has no names, and JSON would say null
 	for _, ip := range c.IPAddresses {
 		out = append(out, ip.String())
 	}

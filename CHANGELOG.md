@@ -5,6 +5,17 @@ the versions follow [SemVer](https://semver.org).
 
 ## [Unreleased]
 
+## [0.1.3] - 2026-12-26
+
+**Certificates with a chain can be viewed and imported again.** In 0.1.2, the window stayed empty. Install it from
+**System > Check for updates**, without interrupting traffic. Hosts that only carry traffic and have 0.1.2 get it from their control
+host, under **System > Versions of the hosts**. From 0.1.0, it needs the new image or `f12-lxc.sh update ID`.
+
+### Fixed
+- **View** on a certificate with a chain, such as every one from Let's Encrypt, left the window empty. The same happened when looking
+  at one before an import
+- A page with a fault says so, and leaves the menu and the other pages alone
+
 ## [0.1.2] - 2026-12-26
 
 **Certificates without a public authority, a test of the filter for every site, syslog, and a new dashboard.** Install it from
