@@ -1,5 +1,5 @@
 // Taking a host out of service on the Hosts page.
-import { screen, waitFor } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { expect, test } from "vitest";
 import { admin, open } from "../test-api";
@@ -17,7 +17,7 @@ const base = {
 const own = { ...base, id: "local", name: "", local: true, state: "current" };
 const edge = { ...base, id: "e", name: "edge", group: "dmz", state: "current" };
 
-test("a host goes on standby after asking, and the page shows who has the shared address", async () => {
+test("a host goes out of service after asking, and the page shows who has the shared address", async () => {
   const shared = (here: boolean) => ({ address: "192.0.2.9", here });
   const sent = open("/hosts", {
     ...enterprise,
@@ -34,12 +34,14 @@ test("a host goes on standby after asking, and the page shows who has the shared
     "PUT hosts/local/standby": {},
     "PUT hosts/e/standby": {},
   });
-  expect(await screen.findByText("Active, has 192.0.2.9")).toBeTruthy();
-  expect(screen.getByText("Waiting, does not have 192.0.2.9")).toBeTruthy();
-  expect(screen.getByText("On standby")).toBeTruthy();
+  expect((await screen.findAllByText("Active"))[0]).toBeTruthy();
+  expect(screen.getByText("Has 192.0.2.9")).toBeTruthy();
+  expect(screen.getAllByText("Out of service")[0]).toBeTruthy();
   await userEvent.click(screen.getByRole("button", { name: "Back in service" }));
-  await userEvent.click(screen.getByRole("button", { name: "Standby" }));
-  await userEvent.click(await screen.findByRole("button", { name: "Put on standby" }));
+  await userEvent.click(screen.getByRole("button", { name: "Take out of service" }));
+  await userEvent.click(
+    await screen.findByRole("dialog").then((d) => within(d).getByRole("button", { name: "Take out of service" })),
+  );
   await waitFor(() => expect(sent).toHaveLength(2));
   expect(sent).toEqual([
     { request: "PUT hosts/e/standby", body: { on: false } },

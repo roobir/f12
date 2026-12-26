@@ -10,6 +10,9 @@ import (
 // alertAfter leaves out short breaks, such as an update of CrowdSec.
 const alertAfter = time.Minute
 
+// emptyAfter: the public lists of CrowdSec arrive within hours of the start.
+const emptyAfter = 24 * time.Hour
+
 // Status is what the administrator sees.
 type Status struct {
 	On        bool   `json:"on"`
@@ -19,6 +22,8 @@ type Status struct {
 	Problem   string `json:"problem,omitempty"`
 	// Alert says that the problem has lasted for a while.
 	Alert bool `json:"alert"`
+	// Empty says that the server answers, but has had no address to block for a day.
+	Empty bool `json:"empty"`
 }
 
 // Status describes the connection.
@@ -27,6 +32,7 @@ func (s *Service) Status() Status {
 	defer s.mu.Unlock()
 	out := s.status
 	out.Alert = out.Problem != "" && time.Since(s.failed) > alertAfter
+	out.Empty = !s.empty.IsZero() && time.Since(s.empty) > emptyAfter
 	return out
 }
 
@@ -44,6 +50,11 @@ func (s *Service) note(err error) {
 			slog.Warn("no news from CrowdSec; sites stay open and known blocks stay until they end", "err", err)
 		} else if err == nil && !st.Connected {
 			slog.Info("connected to CrowdSec", "blocked", addresses)
+		}
+		if err != nil || addresses > 0 {
+			s.empty = time.Time{}
+		} else if s.empty.IsZero() {
+			s.empty = time.Now()
 		}
 		st.On, st.Connected, st.Problem, st.Addresses = true, err == nil, "", addresses
 		if err != nil {

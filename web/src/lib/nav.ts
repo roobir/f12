@@ -47,19 +47,31 @@ const enterprise: readonly Section[] = [
     pages: [
       ["/users", "Users"],
       ["/system", "System"],
+      ["/syslog", "Syslog"],
+      ["/appearance", "Appearance"],
+      ["/about", "About"],
     ],
   },
 ];
 
-const quick: readonly Section[] = (
-  [
-    ["/", "Dashboard"],
-    ["/sites", "Sites"],
-    ["/attacks", "Attacks"],
-    ["/certificates", "Certificates"],
-    ["/system", "System"],
-  ] as const
-).map((page) => ({ label: page[1], pages: [page] }));
+const quick: readonly Section[] = [
+  ...(
+    [
+      ["/", "Dashboard"],
+      ["/sites", "Sites"],
+      ["/attacks", "Attacks"],
+      ["/certificates", "Certificates"],
+    ] as const
+  ).map((page) => ({ label: page[1], pages: [page] })),
+  {
+    label: "System",
+    pages: [
+      ["/system", "System"],
+      ["/appearance", "Appearance"],
+      ["/about", "About"],
+    ],
+  },
+];
 
 /** What this person can open, without sections that would be empty. */
 export const sections = (view: View | undefined, role: Role | undefined): Section[] =>

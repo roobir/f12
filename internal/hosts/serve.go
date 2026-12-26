@@ -56,6 +56,8 @@ func (s *Service) Handler() http.Handler {
 	mux.Handle("GET "+link.BlockPath, s.known(s.blocked))
 	mux.Handle("POST "+link.ReportPath, s.known(s.report))
 	mux.Handle("POST "+link.AttackPath, s.known(s.attacks))
+	mux.Handle("POST "+link.AccessPath, s.known(s.requests))
+	mux.Handle("GET "+link.UpdatePath+"{version}/{file}", s.known(s.binary))
 	mux.Handle("GET "+link.RulesPath+"{version}", s.known(s.rules))
 	return mux
 }
@@ -90,6 +92,9 @@ func (s *Service) report(w http.ResponseWriter, r *http.Request, h *store.Host) 
 		return
 	}
 	in.Version, in.Engine, in.Problem = clip(in.Version, 64), clip(in.Engine, 64), clip(in.Problem, maxText)
+	if u := in.Updates; u != nil {
+		u.Platform, u.Tried, u.Problem, u.Undone = clip(u.Platform, 64), clip(u.Tried, 64), clip(u.Problem, maxText), clip(u.Undone, maxText)
+	}
 	if in.Shared != nil {
 		in.Shared.Address = clip(in.Shared.Address, 64)
 	}
@@ -100,19 +105,23 @@ func (s *Service) report(w http.ResponseWriter, r *http.Request, h *store.Host) 
 		st.sound = true
 	}
 	s.count(h, &in)
-	compared, away := s.compared(h), s.standby[h.ID]
+	update, ended := s.turn(h, &in)
+	compared, away, check := s.compared(h), s.standby[h.ID], s.asked(h)
 	store := time.Since(st.stored) > storeEvery || in.Version != h.Version || in.Engine != h.Engine
 	if store {
 		st.stored = st.at
 	}
 	s.reported.wake()
 	s.mu.Unlock()
+	if ended != nil {
+		s.store.AddNews(r.Context(), *ended)
+	}
 	if store {
 		if err := s.store.SeenHost(r.Context(), h.ID, in.Version, in.Engine); err != nil {
 			slog.Error("record a host's report", "host", h.Name, "err", err)
 		}
 	}
-	answer(w, link.Reply{Watched: s.Watched() || compared, Standby: &away})
+	answer(w, link.Reply{Watched: s.Watched() || compared, Standby: &away, Check: check, Update: update})
 }
 
 // clip never leaves half a character behind, which PostgreSQL would refuse to store.

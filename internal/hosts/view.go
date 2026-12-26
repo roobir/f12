@@ -33,6 +33,12 @@ type View struct {
 	Away    bool         `json:"away"`
 	Shared  *link.Shared `json:"shared,omitempty"`
 	Link    *Link        `json:"link,omitempty"` // only of another host that is online
+	// Started is when F12 started there; ActiveSince is when the host took over its shared address. Zero: not known.
+	Started     int64 `json:"started,omitempty"`
+	ActiveSince int64 `json:"activeSince,omitempty"`
+	// Update says how the host gets the version of this control host; empty when it has it.
+	Update        string `json:"update,omitempty"`
+	UpdateProblem string `json:"updateProblem,omitempty"`
 }
 
 // Link is the connection of a host to this control host.
@@ -71,6 +77,7 @@ func (s *Service) List(ctx context.Context) ([]View, error) {
 		if st := s.state[h.ID]; st != nil {
 			v.Online, v.Address = st.online(), st.address
 			if r := st.report; r != nil {
+				v.Started = r.Started
 				v.Version, v.Engine, v.EngineUp, v.LastSeen = r.Version, r.Engine, v.Online && r.EngineUp, st.at.Unix()
 				if v.Online {
 					v.Away, v.Shared = r.Standby, r.Shared
@@ -81,6 +88,7 @@ func (s *Service) List(ctx context.Context) ([]View, error) {
 				}
 			}
 		}
+		s.updateOf(&v)
 		out = append(out, v)
 	}
 	return out, nil
@@ -97,19 +105,24 @@ func (o offer) verdict(r *link.Report) (state, problem string) {
 	return Current, ""
 }
 
-// Samples returns the latest live figures of every connected host.
-func (s *Service) Samples() []live.Sample {
+// Samples returns the latest live figures of every connected host, and whether some that carry traffic have sent none.
+func (s *Service) Samples() (samples []live.Sample, missing bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	out := []live.Sample{}
 	for _, st := range s.state {
-		if st.online() && st.report != nil && st.report.Sample != nil && time.Since(st.at) < 5*time.Second {
-			sample := *st.report.Sample
-			sample.Host = st.host.Name
-			out = append(out, sample)
+		if !st.online() || st.report == nil {
+			continue
 		}
+		if st.report.Sample == nil || time.Since(st.at) >= 5*time.Second {
+			missing = missing || st.report.EngineUp
+			continue
+		}
+		sample := *st.report.Sample
+		sample.Host = st.host.Name
+		out = append(out, sample)
 	}
-	return out
+	return out, missing
 }
 
 // EngineUp reports whether any other host carries traffic.

@@ -15,6 +15,7 @@ import (
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/keepalive"
 
+	"github.com/roobir/f12/internal/access"
 	"github.com/roobir/f12/internal/engine"
 	"github.com/roobir/f12/internal/launcher"
 	"github.com/roobir/f12/internal/xds"
@@ -23,8 +24,8 @@ import (
 // stopWithin is how long open requests may take to finish on shutdown.
 const stopWithin = 5 * time.Second
 
-// serveXDS offers the configuration service to the Envoy beside this process.
-func serveXDS(ctx context.Context, g *errgroup.Group, x *xds.Server, path string) error {
+// serveXDS offers the configuration service to the Envoy beside this process, and takes its request log.
+func serveXDS(ctx context.Context, g *errgroup.Group, x *xds.Server, requests *access.Buffer, path string) error {
 	l, err := launcher.Listen(ctx, path)
 	if err != nil {
 		return err
@@ -34,6 +35,7 @@ func serveXDS(ctx context.Context, g *errgroup.Group, x *xds.Server, path string
 	pings := grpc.KeepaliveEnforcementPolicy(keepalive.EnforcementPolicy{MinTime: engine.PingEvery / 2, PermitWithoutStream: true})
 	s := grpc.NewServer(pings) // nosemgrep: grpc-server-insecure-connection
 	x.Register(ctx, s)
+	requests.Register(s)
 	g.Go(func() error { return s.Serve(l) })
 	g.Go(func() error { <-ctx.Done(); s.Stop(); return nil })
 	return nil

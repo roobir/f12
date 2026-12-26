@@ -8,6 +8,16 @@ const wildcard = "*.";
 
 export type MemberState = Exclude<StateName, "blocked">;
 
+/** What to call the state of a server. */
+export const stateNames: Record<MemberState, string> = {
+  healthy: "healthy",
+  unchecked: "not checked",
+  draining: "draining",
+  offline: "offline",
+  failed: "failed",
+  unknown: "not in use yet",
+};
+
 /** What a request to a site passes, and the servers at the end. */
 export type SitePath = {
   secure: boolean;
@@ -41,11 +51,12 @@ export function pathOf(site: Site, draft: Draft, live: Sample | null): SitePath 
 export const isUp = (site: Site, draft: Draft, live: Sample | null): boolean =>
   pathOf(site, draft, live).members.some((m) => m.state === "healthy" || m.state === "draining");
 
-/** Whether a site that should answer cannot: no proxy runs, or all its servers are gone. */
+/** Whether a site that should answer cannot: no proxy runs, its servers are gone, or its visitors only get errors. */
 export function isDown(site: Site, draft: Draft, live: Sample | null): boolean {
   if (!site.enabled || site.maintenance) return false;
   if (live && !live.engineUp) return true;
-  const { members } = pathOf(site, draft, live);
+  const { members, traffic } = pathOf(site, draft, live);
+  if (traffic?.failing) return true; // visitors only get errors, whatever a health check says
   return members.length > 0 && members.every((m) => m.state === "failed" || m.state === "offline");
 }
 
@@ -54,6 +65,7 @@ export const conditions = {
   down: ["failed", "Down"],
   maintenance: ["draining", "Maintenance"],
   up: ["healthy", "Healthy"],
+  unchecked: ["unchecked", "Not checked"],
   unknown: ["unknown", "No news yet"],
   off: ["offline", "Turned off"],
 } as const satisfies Record<string, readonly [StateName, string]>;
@@ -63,7 +75,8 @@ export function conditionOf(site: Site, draft: Draft, live: Sample | null): Cond
   if (!site.enabled) return "off";
   if (site.maintenance) return "maintenance";
   if (isDown(site, draft, live)) return "down";
-  return isUp(site, draft, live) ? "up" : "unknown";
+  if (isUp(site, draft, live)) return "up";
+  return pathOf(site, draft, live).members.some((m) => m.state === "unchecked") ? "unchecked" : "unknown";
 }
 
 /** Sites that need somebody come first, so that they are seen even if there are many. */

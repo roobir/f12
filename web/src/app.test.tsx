@@ -32,8 +32,8 @@ test("Quick mode saves a site with its pool and rewrite", async () => {
   await userEvent.click(screen.getByRole("button", { name: "Add site" }));
   await waitFor(() => expect(sent).toHaveLength(1));
   const objects = sent[0]?.body as { kind: string; body: Record<string, unknown> }[];
-  expect(objects.map((o) => o.kind)).toEqual(["pools", "sites", "rewrites"]);
-  expect(objects[2]?.body).toMatchObject({ match: "photos.example.com", to: "photos.cloud.example.com" });
+  expect(objects.map((o) => o.kind)).toEqual(["monitors", "pools", "sites", "rewrites"]);
+  expect(objects[3]?.body).toMatchObject({ match: "photos.example.com", to: "photos.cloud.example.com" });
 });
 
 test("problems appear at the field they belong to", async () => {

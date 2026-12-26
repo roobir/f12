@@ -1,142 +1,73 @@
-// What the attack filter found: how each site is doing, and every event with its reasons.
-import { useState } from "react";
-import { Link } from "wouter";
-import type { Site, Stored } from "@/api/model";
-import { useAttackCounts, useAttacks, useDraft } from "@/api/queries";
-import type { AttackCount } from "@/api/types";
-import { AttackRow } from "@/components/attack-row";
+// What the attack filter found: one request by its support ID, the rules, the sites that still learn, and every event.
+import { useSearchParams } from "wouter";
+import { useDraft } from "@/api/queries";
+import { AttackEvents, type AttackFilter, everything } from "@/components/attack-events";
 import { FilterRules } from "@/components/filter-rules";
 import { Failure } from "@/components/form";
-import { Card, Empty, Loading, Page, Table } from "@/components/layout";
-import { State, type StateName } from "@/components/state";
+import { Loading, Page } from "@/components/layout";
+import { LearningList } from "@/components/learning-list";
 import { SupportSearch } from "@/components/support-search";
-import { Button } from "@/components/ui/button";
-import { Select } from "@/components/ui/controls";
-import { count } from "@/lib/utils";
+import { TestAll } from "@/components/test-all";
 
-const pageSize = 100; // as in internal/api/attacks.go
-const outcomes = [
-  ["", "All outcomes"],
-  ["true", "Blocked"],
-  ["false", "Only reported"],
-  ["trial", "Only by rules on trial"],
+const parts = [
+  ["support", "Support ID"],
+  ["rules", "Filter rules"],
+  ["learning", "Learning reports"],
+  ["test", "Test the filter"],
+  ["events", "Events"],
 ] as const;
 
-const everything = { site: "", outcome: "", before: 0 };
+const jump = (id: string) => document.getElementById(id)?.scrollIntoView?.({ block: "start" });
 
 export function Attacks() {
   const { data: draft, error } = useDraft();
-  const [filter, setFilter] = useState(everything);
+  const [params, setParams] = useSearchParams();
   if (!draft) return error ? <Failure error={error} /> : <Loading />;
   const sites = draft.sites
     .filter((s) => s.body.kind === "http")
     .toSorted((a, b) => a.body.name.localeCompare(b.body.name));
+  // In the address, so that a site can lead here and somebody else can open the same list.
+  const filter: AttackFilter = {
+    site: params.get("site") ?? "",
+    outcome: params.get("outcome") ?? "",
+    before: Number(params.get("before") ?? 0),
+  };
+  const setFilter = (next: AttackFilter) =>
+    setParams(
+      (now) => {
+        for (const [name, value] of Object.entries(next)) value ? now.set(name, String(value)) : now.delete(name);
+        return now;
+      },
+      { replace: true },
+    );
+  const showTrial = () => {
+    setFilter({ ...everything, outcome: "trial" });
+    jump("events");
+  };
   return (
     <Page title="Attacks">
-      {sites.length > 0 && <Protection sites={sites} />}
-      <SupportSearch sites={draft.sites} />
-      <FilterRules onShowTrial={() => setFilter({ ...everything, outcome: "trial" })} />
-      <Events sites={sites} filter={filter} setFilter={setFilter} />
-    </Page>
-  );
-}
-
-const modes: Record<Site["waf"]["mode"], [StateName, string]> = {
-  block: ["healthy", "Blocking"],
-  learn: ["unknown", "Learning"],
-  "": ["unknown", "Off"],
-};
-
-/** Every site with its filter, so that a site that was left learning or off is easy to spot. */
-function Protection({ sites }: { sites: Stored<"sites">[] }) {
-  const counts = useAttackCounts().data ?? [];
-  return (
-    <Table head={["Site", "Attack filter", "Last 24 hours", "Learning report"]}>
-      {sites.map(({ id, body }) => {
-        const [state, word] = modes[body.waf.mode];
-        return (
-          <tr key={id}>
-            <td>
-              <Link href={`/sites/${id}`} className="font-medium hover:underline">
-                {body.name}
-              </Link>
-            </td>
-            <td>
-              <State state={state}>{word}</State>
-            </td>
-            <td>{summary(counts.find((c) => c.site === id))}</td>
-            <td>
-              {body.waf.mode === "learn" && (
-                <Link href={`/attacks/${id}`} className="link">
-                  Review and start blocking
-                </Link>
-              )}
-            </td>
-          </tr>
-        );
-      })}
-    </Table>
-  );
-}
-
-function summary(c: AttackCount | undefined) {
-  if (!c) return <span className="text-muted">Nothing found</span>;
-  const parts = [
-    c.blocked > 0 && `${c.blocked} blocked`,
-    c.learned > 0 && `${c.learned} would have been blocked`,
-    c.dropped > 0 && `${count(c.dropped, "more event")} not recorded`,
-  ];
-  return parts.filter(Boolean).join(", ");
-}
-
-type EventsProps = {
-  sites: Stored<"sites">[];
-  filter: typeof everything;
-  setFilter: (filter: typeof everything) => void;
-};
-
-function Events({ sites, filter, setFilter }: EventsProps) {
-  const { data: events, error } = useAttacks(filter);
-  const last = events?.at(-1);
-  const names = [["", "All sites"] as const, ...sites.map((s) => [s.id, s.body.name] as const)];
-  const filters = (
-    <>
-      <Select
-        aria-label="Site"
-        options={names}
-        value={filter.site}
-        onChange={(site) => setFilter({ ...filter, site, before: 0 })}
-      />
-      <Select
-        aria-label="Outcome"
-        options={outcomes}
-        value={filter.outcome}
-        onChange={(outcome) => setFilter({ ...filter, outcome, before: 0 })}
-      />
-    </>
-  );
-  return (
-    <Card title="Events" action={filters}>
-      {error && <Failure error={error} />}
-      {!events && !error && <Loading />}
-      {events?.length === 0 && (
-        <Empty title="Nothing found">
-          Requests that look like an attack are listed here, with the rules that matched. F12 keeps them for 30 days.
-        </Empty>
-      )}
-      {events && events.length > 0 && (
-        <ul className="rounded-md border">
-          {events.map((e) => (
-            <AttackRow key={e.id} event={e} site={sites.find((s) => s.id === e.site)} />
-          ))}
-        </ul>
-      )}
-      <div className="mt-4 flex gap-2 empty:hidden">
-        {filter.before > 0 && <Button onClick={() => setFilter({ ...filter, before: 0 })}>Newest</Button>}
-        {last && events?.length === pageSize && (
-          <Button onClick={() => setFilter({ ...filter, before: last.id })}>Older</Button>
-        )}
+      <nav aria-label="On this page" className="flex flex-wrap gap-x-5 gap-y-1">
+        {parts.map(([id, name]) => (
+          <a key={id} href={`#${id}`} className="link">
+            {name}
+          </a>
+        ))}
+      </nav>
+      <div id="support" className="scroll-mt-4">
+        <SupportSearch sites={draft.sites} />
       </div>
-    </Card>
+      <div id="rules" className="scroll-mt-4 empty:hidden">
+        <FilterRules onShowTrial={showTrial} />
+      </div>
+      <div id="learning" className="scroll-mt-4">
+        <LearningList sites={sites} />
+      </div>
+      <div id="test" className="scroll-mt-4 empty:hidden">
+        <TestAll sites={sites} />
+      </div>
+      <div id="events" className="scroll-mt-4">
+        <AttackEvents sites={sites} filter={filter} setFilter={setFilter} />
+      </div>
+    </Page>
   );
 }

@@ -60,6 +60,7 @@ func (c *compiler) hcm(routes string, quic bool) *listenerv3.Filter {
 		}),
 		NormalizePath:         boolean(true),
 		LocalReplyConfig:      c.blockedReplies(),
+		AccessLog:             c.requestLog(),
 		RequestHeadersTimeout: secs(15),
 		StreamIdleTimeout:     secs(300),
 		StripPortMode:         &hcmv3.HttpConnectionManager_StripAnyHostPort{StripAnyHostPort: true},

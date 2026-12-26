@@ -13,7 +13,7 @@ openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 -nodes -days 
 	-addext "subjectAltName=DNS:*.example.com" -keyout "$certificate/key" -out "$certificate/chain" 2>/dev/null
 docker compose up -d control apps
 for _ in $(seq 60); do
-	SETUP_CODE=$(docker compose logs control | sed -n 's/.*code=\([^[:space:]]*\).*/\1/p' | tail -1)
+	SETUP_CODE=$(docker compose exec -T control f12 setup-code 2>/dev/null) || SETUP_CODE=
 	[ -z "$SETUP_CODE" ] || break
 	sleep 1
 done

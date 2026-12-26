@@ -25,7 +25,7 @@ func TestFailedRequestsAreCounted(t *testing.T) {
 			t.Fatalf("got %s", res.Status)
 		}
 	}
-	if s := sampler.Sample(t.Context()).Sites["s"]; s.PerSecond == 0 || s.Errors != s.PerSecond {
-		t.Errorf("%.1f errors in %.1f requests per second", s.Errors, s.PerSecond)
+	if s := sampler.Sample(t.Context()).Sites["s"]; s.PerSecond == 0 || s.Errors != s.PerSecond || !s.Failing {
+		t.Errorf("%.1f errors in %.1f requests per second, failing: %v", s.Errors, s.PerSecond, s.Failing)
 	}
 }

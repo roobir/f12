@@ -30,9 +30,9 @@ export function Setup() {
           label="Setup code"
           help={
             <>
-              It is in the log of F12. Run <code className="text-text">docker compose logs f12</code>, or{" "}
-              <code className="text-text">journalctl -u f12</code> in an LXC container, and look for{" "}
-              <code className="text-text">code=</code>.
+              This prints it: <code className="text-text">docker compose exec f12 f12 setup-code</code>. In an LXC
+              container it is <code className="text-text">f12 setup-code</code>, and on the Proxmox host{" "}
+              <code className="text-text">pct exec ID f12 setup-code</code>.
             </>
           }
         >

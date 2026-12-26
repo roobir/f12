@@ -35,6 +35,7 @@ type Service struct {
 	mu     sync.Mutex
 	status Status
 	failed time.Time // since when
+	empty  time.Time // since when it answers without any address; zero while it has some
 }
 
 // New creates a service. It publishes nothing until it knows better than those who already have a
@@ -107,7 +108,7 @@ func (s *Service) turnOff() {
 	s.off, s.current = true, nil
 	clear(s.entries)
 	s.publish(blocklist.List{})
-	s.set(func(st *Status) { *st = Status{} })
+	s.set(func(st *Status) { *st, s.empty = Status{}, time.Time{} })
 }
 
 // take applies the news and reports whether it changed anything.

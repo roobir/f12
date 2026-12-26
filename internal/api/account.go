@@ -16,8 +16,11 @@ import (
 )
 
 // Setup guards the first-run page. Whoever can read the container log owns the machine, so the
-// token there proves the right to create the first administrator.
-type Setup struct{ Token string }
+// token there proves the right to create the first administrator. Done is called once there is one.
+type Setup struct {
+	Token string
+	Done  func()
+}
 
 func (s *Server) firstRun(w http.ResponseWriter, r *http.Request) {
 	var in struct{ Token, Name, Password, View string }
@@ -26,7 +29,7 @@ func (s *Server) firstRun(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if subtle.ConstantTimeCompare([]byte(strings.TrimSpace(in.Token)), []byte(s.Setup.Token)) != 1 {
-		fail(w, httpError{http.StatusUnauthorized, "the setup code is not correct; it is in the log of F12"})
+		fail(w, httpError{http.StatusUnauthorized, "the setup code is not correct; run f12 setup-code to see it"})
 		return
 	}
 	s.attempts.Succeeded("setup")
@@ -43,6 +46,7 @@ func (s *Server) firstRun(w http.ResponseWriter, r *http.Request) {
 		fail(w, err)
 		return
 	}
+	s.Setup.Done()
 	s.startSession(w, r, name, in.Password, "")
 }
 

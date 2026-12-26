@@ -60,9 +60,6 @@ func fromEnv() (*config, error) {
 	if err != nil {
 		return nil, err
 	}
-	if mode == app.ModeData {
-		off = "Hosts that only carry traffic keep the version of their container image."
-	}
 	delay, err := time.ParseDuration(env("F12_STOP_DELAY", "0s"))
 	if err != nil || delay < 0 || delay > time.Minute {
 		return nil, errors.New("F12_STOP_DELAY must be between 0s and 60s, such as 5s")

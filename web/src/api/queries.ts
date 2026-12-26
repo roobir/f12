@@ -11,6 +11,7 @@ import type { Kind, Stored } from "./model";
 import type { LearningReport } from "./report";
 import type { OpenRequest } from "./requests";
 import type { FilterRules, RulesOffer } from "./rules";
+import type { SyslogView } from "./syslog";
 import type {
   Attack,
   AttackCount,
@@ -69,8 +70,14 @@ export const useMe = () =>
 export const useSetup = (enabled: boolean) => useQuery(get<{ needed: boolean }>("setup", { enabled }));
 export const useStatus = () => useQuery(get<Status>("status", { every: 10_000 }));
 export const useHealth = () => useQuery(get<Health>("health", { every: 10_000 }));
-export const useEvents = (before: number) =>
-  useQuery(get<FlowEvent[]>(before ? `events?before=${before}` : "events", { every: before ? undefined : 15_000 }));
+/** "news" is "true" for news only, "false" for problems only, or empty for both. */
+export function useEvents({ before = 0, news = "", group = "" }: { before?: number; news?: string; group?: string }) {
+  const wanted = Object.entries({ before: before || "", news, group }).filter(([, value]) => value !== "");
+  const query = new URLSearchParams(wanted.map(([name, value]) => [name, String(value)]));
+  return useQuery(
+    get<FlowEvent[]>(wanted.length ? `events?${query}` : "events", { every: before ? undefined : 15_000 }),
+  );
+}
 export const useChanges = () => useQuery(get<Change[] | null>("changes", { every: 30_000 }));
 export const useSnapshots = () => useQuery(get<Snapshot[] | null>("snapshots"));
 export const useAudit = () => useQuery(get<AuditEntry[] | null>("audit"));
@@ -93,7 +100,7 @@ export const useLearningReport = (site: string) =>
 export const useFilterRules = (enabled: boolean) => useQuery(get<FilterRules>("rules", { enabled, every: 30_000 }));
 /** Like useOffer, for the rules of the attack filter. */
 export const useRulesOffer = (enabled: boolean) =>
-  useQuery({ ...get<RulesOffer>("rules/offer", { enabled }), staleTime: 600_000, retry: false });
+  useQuery({ ...get<RulesOffer>("rules/offer", { enabled }), staleTime: 60_000, retry: false });
 export const useAdminSignIn = () => useQuery(get<AdminSignIn>("admin-sign-in"));
 export const useSignInChoice = () => useQuery(get<SignInChoice>("session/provider"));
 export const useUsers = () => useQuery(get<User[]>("users"));
@@ -101,10 +108,12 @@ export const useSecondFactor = () => useQuery(get<SecondFactor>("me/second-facto
 export const useHosts = () => useQuery(get<HostList>("hosts", { every: 5_000 }));
 /** Which client secrets are stored, without the secrets. */
 export const useClientSecrets = (enabled: boolean) => useQuery(get<ClientSecret[]>("identity/secrets", { enabled }));
+export const useSyslog = () => useQuery(get<SyslogView>("syslog", { every: 5_000 }));
 export const useCrowdSec = () => useQuery(get<CrowdSecStatus>("crowdsec", { every: 5_000 }));
 /** Asks the release source on the internet, so only when someone wants to know. */
 export const useOffer = (enabled: boolean) =>
-  useQuery({ ...get<Offer>("update", { enabled }), staleTime: 600_000, retry: false });
+  // A click must not get an old answer; F12 asks at most once a minute.
+  useQuery({ ...get<Offer>("update?again=1", { enabled }), staleTime: 60_000, retry: false });
 /** The open request of a certificate, without its key. */
 export const useRequest = (id: string) => useQuery(get<OpenRequest>(`certificates/${id}/request`));
 export const useCertificates = () =>

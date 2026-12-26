@@ -5,7 +5,7 @@ import type { Site, Stored } from "@/api/model";
 import type { Draft } from "@/api/queries";
 import type { Sample } from "@/api/types";
 import { conditionOf, conditions, pathOf } from "@/lib/site-view";
-import { cn, perSecond } from "@/lib/utils";
+import { cn, count, perSecond } from "@/lib/utils";
 import { Sparkline } from "./sparkline";
 import { State } from "./state";
 
@@ -53,6 +53,9 @@ function Row({ site, draft, live }: RowProps) {
   const [shape, word] = conditions[condition];
   const state = <State state={shape}>{word}</State>;
   const answering = path.members.filter((m) => m.state === "healthy" || m.state === "draining").length;
+  const unchecked = path.members.filter((m) => m.state === "unchecked").length;
+  const servers =
+    unchecked > 0 ? `${count(unchecked, "server")} not checked` : `${answering} of ${path.members.length} answer`;
   return (
     <tr className={condition === "down" ? "alarm" : "transition-colors hover:bg-panel/70"}>
       <td className="relative max-w-0 min-w-44 w-[34%] max-sm:w-auto">
@@ -77,9 +80,7 @@ function Row({ site, draft, live }: RowProps) {
       <td className={cn(wide, !path.signIn && "text-muted")}>{path.signIn ? "Required" : "No"}</td>
       <td className={middle}>
         {path.pool}
-        <span className="block text-muted">
-          {live ? `${answering} of ${path.members.length} answer` : `${path.members.length} in it`}
-        </span>
+        <span className="block text-muted">{live ? servers : `${path.members.length} in it`}</span>
       </td>
       <td className="text-right whitespace-nowrap">
         <Figures path={path} />

@@ -1,6 +1,6 @@
 // What a request to a site passes, in order, from the visitor to the servers.
 import type { ReactNode } from "react";
-import type { SitePath } from "@/lib/site-view";
+import { type SitePath, stateNames } from "@/lib/site-view";
 import { cn } from "@/lib/utils";
 import { State } from "./state";
 
@@ -23,7 +23,7 @@ export function SiteSteps({ path, maintenance }: { path: SitePath; maintenance: 
             {members.slice(0, shown).map((m) => (
               <span key={m.name} className="block truncate text-sm">
                 <State state={m.state}>
-                  {m.name} <span className="text-muted">{m.state === "unknown" ? "not in use yet" : m.state}</span>
+                  {m.name} <span className="text-muted">{stateNames[m.state]}</span>
                 </State>
               </span>
             ))}

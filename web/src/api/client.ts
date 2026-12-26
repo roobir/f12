@@ -9,6 +9,8 @@ export class ApiError extends Error {
     readonly problems: Problem[] = [],
     /** The password was right, and a one-time code is missing or wrong. */
     readonly codeNeeded = false,
+    /** Nobody knows whether F12 did it: the connection broke, or a proxy before F12 answered instead. */
+    readonly lost = false,
   ) {
     super(message);
   }
@@ -23,7 +25,7 @@ export async function call<T>(method: string, path: string, body?: unknown): Pro
       body: body === undefined ? undefined : JSON.stringify(body),
     });
   } catch {
-    throw new ApiError(0, "F12 does not answer. Check that the container is running, then try again.");
+    throw new ApiError(0, "F12 does not answer. Check that the container is running, then try again.", [], false, true);
   }
   if (answer.status === 204) return undefined as T;
   const text = await answer.text();
@@ -31,7 +33,13 @@ export async function call<T>(method: string, path: string, body?: unknown): Pro
   try {
     json = JSON.parse(text);
   } catch {
-    throw new ApiError(answer.status, `F12 gave an unexpected answer (${answer.status}).`);
+    throw new ApiError(
+      answer.status,
+      `F12 gave an unexpected answer (${answer.status}).`,
+      [],
+      false,
+      answer.status >= 502,
+    );
   }
   if (answer.ok) return json as T;
   const failure = json as { error: string; problems?: Problem[]; codeNeeded?: boolean };

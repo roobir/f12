@@ -7,9 +7,10 @@ import { AddHost, StartHost } from "@/components/add-host";
 import { ControlHosts } from "@/components/control-hosts";
 import { Failure } from "@/components/form";
 import { HostStandby } from "@/components/host-standby";
-import { HostLink, HostState, Service } from "@/components/host-state";
+import { HostLink, HostRole, HostState, HostVersion } from "@/components/host-state";
 import { Empty, Loading, Page, Table } from "@/components/layout";
 import { State } from "@/components/state";
+import { TrafficPicture } from "@/components/traffic-picture";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { useGroups } from "@/lib/groups";
@@ -36,7 +37,7 @@ export function Hosts() {
           This control host only holds the settings. Add a host that visitors connect to.
         </Empty>
       ) : (
-        <Table head={["Name", "Group", "Version", "State", "Connection", "Actions"]}>
+        <Table head={["Name", "Group", "Role", "Settings", "Version", "Connection", "Actions"]}>
           {data.hosts.map((host) => (
             <Row key={host.id} host={host} removable={admin && !host.local} several={data.hosts.length > 1} />
           ))}
@@ -44,16 +45,18 @@ export function Hosts() {
             <tr key={`invited ${host.name}`}>
               <td className="font-semibold">{host.name}</td>
               <td>{host.group}</td>
-              <td />
               <td>
                 <State state="unknown">Invited, can join until {when(host.expiresAt)}</State>
               </td>
+              <td />
+              <td />
               <td />
               <td />
             </tr>
           ))}
         </Table>
       )}
+      {data.hosts.length > 0 && <TrafficPicture hosts={data.hosts} />}
       {data.control.length > 0 && <ControlHosts list={data.control} />}
       <Dialog open={adding} onClose={() => setAdding(false)} title="Add a host">
         <AddHost
@@ -74,7 +77,7 @@ export function Hosts() {
 type RowProps = { host: Host; removable: boolean; several: boolean };
 
 function Row({ host, removable, several }: RowProps) {
-  const own = useStatus().data?.version;
+  const own = useStatus().data;
   const [asked, setAsked] = useState(false);
   const remove = useAction(() => call("DELETE", `hosts/${host.id}`));
   return (
@@ -85,12 +88,13 @@ function Row({ host, removable, several }: RowProps) {
       </td>
       <td>{host.group}</td>
       <td>
-        <code>{host.version}</code>
-        {own && host.version !== own && <span className="block text-pending">This control host has {own}</span>}
+        <HostRole host={host} />
       </td>
       <td>
         <HostState host={host} />
-        <Service host={host} />
+      </td>
+      <td>
+        <HostVersion host={host} own={own} />
       </td>
       <td>
         <HostLink host={host} />

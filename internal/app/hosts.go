@@ -14,6 +14,7 @@ import (
 
 	"golang.org/x/sync/errgroup"
 
+	"github.com/roobir/f12/internal/access"
 	"github.com/roobir/f12/internal/agent"
 	"github.com/roobir/f12/internal/control"
 	"github.com/roobir/f12/internal/engine"
@@ -22,13 +23,14 @@ import (
 	"github.com/roobir/f12/internal/live"
 	"github.com/roobir/f12/internal/release"
 	"github.com/roobir/f12/internal/rulepack"
+	"github.com/roobir/f12/internal/served"
 	"github.com/roobir/f12/internal/standby"
 	"github.com/roobir/f12/internal/xds"
 )
 
 // serveHosts opens the port for other hosts.
 func (c Config) serveHosts(ctx context.Context, g *errgroup.Group, fleet *hosts.Service, ctl *control.Controller, hub *live.Hub) error {
-	fleet.Watched = hub.Watched
+	fleet.Watched, fleet.BinDir = hub.Watched, c.binDir()
 	fleet.Joined = func(ctx context.Context) {
 		if err := ctl.Refresh(ctx); err != nil { // the host may be the first of its group
 			slog.Error("prepare settings for a new host", "err", err)
@@ -62,12 +64,22 @@ func (c Config) followStandby(ctx context.Context, fleet *hosts.Service) error {
 }
 
 // samples measures all hosts, including this one if it carries traffic.
-func (c Config) samples(fleet *hosts.Service) func(context.Context) live.Sample {
-	if c.Mode == ModeControl {
-		return func(context.Context) live.Sample { return live.Merge(fleet.Samples()) }
-	}
+func (c Config) samples(fleet *hosts.Service, ctl *control.Controller) func(context.Context) live.Sample {
 	local := live.NewSampler(engine.AdminSocket(c.RunDir))
-	return func(ctx context.Context) live.Sample { return live.Merge(append(fleet.Samples(), local.Sample(ctx))) }
+	return func(ctx context.Context) live.Sample {
+		all, missing := fleet.Samples()
+		if c.Mode != ModeControl {
+			all = append(all, local.Sample(ctx))
+		}
+		out, active := live.Merge(all), map[string]bool{}
+		out.Early = out.Early || missing
+		snapshot, _ := ctl.Active()
+		for _, p := range snapshot.Config.Pools {
+			active[p.ID] = p.MonitorID != "" || p.Outlier.Enabled
+		}
+		out.MarkUnchecked(func(pool string) bool { return active[pool] })
+		return out
+	}
 }
 
 // Agent runs the part of F12 that belongs beside the proxy on a host without administration.
@@ -82,18 +94,22 @@ func Agent(ctx context.Context, c Config) error {
 	if err != nil {
 		return err
 	}
-	x := xds.New()
+	x, requests := xds.New(), &access.Buffer{}
 	found := c.listenAttacks(ctx, g)
 	blocked, err := keepFiles(ctx, g, c.RunDir)
 	if err != nil {
 		return err
 	}
-	a, err := agent.New(agent.Options{DataDir: c.DataDir, Copy: c.settingsCopy(), RulesDir: rulepack.Dir(c.DataDir), Machine: c.machine(), Node: engine.LocalNode,
-		Version: release.Current, Engine: c.Engine, Code: c.joinCode, Attacks: found, Blocklist: blocked}, x)
+	updates, err := c.updates(ctx)
 	if err != nil {
 		return err
 	}
-	if err := serveXDS(ctx, g, x, filepath.Join(c.RunDir, engine.XDSSocket)); err != nil {
+	a, err := agent.New(agent.Options{DataDir: c.DataDir, Copy: c.settingsCopy(), RulesDir: rulepack.Dir(c.DataDir), Machine: c.machine(), HTTPS: served.Address(c.Bind, c.HTTPSPort), Node: engine.LocalNode,
+		Version: release.Current, Engine: c.Engine, Code: c.joinCode, Attacks: found, Blocklist: blocked, Updates: updates, Requests: requests}, x)
+	if err != nil {
+		return err
+	}
+	if err := serveXDS(ctx, g, x, requests, filepath.Join(c.RunDir, engine.XDSSocket)); err != nil {
 		return err
 	}
 	g.Go(func() error { return a.Run(ctx) })

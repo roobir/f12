@@ -1,9 +1,8 @@
-// What goes wrong right now, on the dashboard, as filled blocks. Nothing is shown while all is well.
+// What goes wrong right now, in the banner of the dashboard. Nothing is shown while all is well.
 import { Link } from "wouter";
 import type { FlowEvent } from "@/api/health";
 import { useHealth } from "@/api/queries";
 import { lasting, pageOf, shapeOf } from "@/lib/events";
-import { cn } from "@/lib/utils";
 import { State } from "./state";
 import { Button } from "./ui/button";
 
@@ -15,8 +14,8 @@ export function Problems() {
   // The worst ones first; they are what brings somebody here.
   const sorted = problems.toSorted((a, b) => Number(b.severity === "critical") - Number(a.severity === "critical"));
   return (
-    <section aria-label="Needs attention">
-      <ul className="grid gap-2.5 @5xl:grid-cols-2 @[110rem]:grid-cols-3 @[150rem]:grid-cols-4">
+    <section aria-label="Needs attention" className="mt-4 border-t border-stop/25 pt-1 sm:ml-12">
+      <ul className="divide-y divide-stop/15">
         {sorted.slice(0, shown).map((p) => (
           <Problem key={`${p.code} ${p.object}`} problem={p} />
         ))}
@@ -35,18 +34,13 @@ export function Problems() {
 function Problem({ problem }: { problem: FlowEvent }) {
   const page = pageOf(problem);
   return (
-    <li
-      className={cn(
-        "flex items-center justify-between gap-4 rounded-md px-4 py-3.5",
-        problem.severity === "critical" ? "alarm" : "caution",
-      )}
-    >
-      <div>
-        <strong className="text-base font-semibold">
-          <State state={shapeOf(problem)}>{problem.message}</State>
-        </strong>
-        <p className="pl-5">for {lasting(Date.now() / 1000 - problem.startedAt)}</p>
-      </div>
+    <li className="flex items-center justify-between gap-4 py-2">
+      <span>
+        <State state={shapeOf(problem)}>
+          <strong className="font-semibold">{problem.message}</strong>{" "}
+          <span className="text-muted">for {lasting(Date.now() / 1000 - problem.startedAt)}</span>
+        </State>
+      </span>
       {page && (
         <Button asChild>
           <Link href={page} aria-label={`Open: ${problem.message}`}>

@@ -5,6 +5,8 @@ import { useMe, useSetup } from "./api/queries";
 import { Failure } from "./components/form";
 import { Loading, Page } from "./components/layout";
 import { Shell } from "./components/shell";
+import { About } from "./pages/about";
+import { Appearance } from "./pages/appearance";
 import { Attacks } from "./pages/attacks";
 import { Audit } from "./pages/audit";
 import { Certificates } from "./pages/certificates";
@@ -25,6 +27,7 @@ import { Setup } from "./pages/setup";
 import { SignIn } from "./pages/sign-in";
 import { SitePage } from "./pages/site";
 import { Sites } from "./pages/sites";
+import { SyslogPage } from "./pages/syslog";
 import { System } from "./pages/system";
 import { TLSEditor, TLSProfiles } from "./pages/tls";
 import { Users } from "./pages/users";
@@ -74,6 +77,9 @@ const Interface = () => (
         <Route path="/hosts" component={Hosts} />
         <Route path="/users" component={Users} />
         <Route path="/system" component={System} />
+        <Route path="/syslog" component={SyslogPage} />
+        <Route path="/appearance" component={Appearance} />
+        <Route path="/about" component={About} />
         <Route>
           <Page title="Page not found">
             <p>

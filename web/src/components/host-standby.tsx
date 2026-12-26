@@ -26,9 +26,9 @@ export function HostStandby({ host }: { host: Host }) {
   return (
     <>
       <Button look="quiet" onClick={() => setAsked(true)}>
-        Standby
+        Take out of service
       </Button>
-      <Dialog open={asked} onClose={() => setAsked(false)} title={`Put ${name} on standby`}>
+      <Dialog open={asked} onClose={() => setAsked(false)} title={`Take ${name} out of service`}>
         <p>
           {host.shared
             ? `If it has ${host.shared.address}, the other host takes it over within a few seconds.`
@@ -42,7 +42,7 @@ export function HostStandby({ host }: { host: Host }) {
             disabled={set.isPending}
             onClick={() => set.mutate(true, { onSuccess: () => setAsked(false) })}
           >
-            Put on standby
+            Take out of service
           </Button>
           <Button onClick={() => setAsked(false)}>Cancel</Button>
         </div>

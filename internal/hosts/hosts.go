@@ -25,15 +25,21 @@ type Service struct {
 	// Joined is called after a host joined; Watched reports whether someone looks at live figures.
 	Joined  func(context.Context)
 	Watched func() bool
+	// Requests receives what visitors asked other hosts for; nil drops it.
+	Requests func(host string, in link.Requests)
+	// BinDir has the installed versions of F12, for the other hosts.
+	BinDir string
 
-	mu       sync.Mutex
-	offers   map[string]offer  // by group
-	trial    *trial            // while new settings are on the first hosts only
-	blocks   offer             // the list of blocked addresses, for all
-	state    map[string]*state // by host ID
-	standby  map[string]bool   // by host ID, or Local
-	offered  signal            // new offers, or a host was removed
-	reported signal            // a host said something
+	mu        sync.Mutex
+	offers    map[string]offer    // by group
+	trial     *trial              // while new settings are on the first hosts only
+	blocks    offer               // the list of blocked addresses, for all
+	state     map[string]*state   // by host ID
+	standby   map[string]bool     // by host ID, or Local
+	questions map[string]question // by group; see Check
+	rollout   *rollout            // of a version of F12; nil while there is none
+	offered   signal              // new offers, or a host was removed
+	reported  signal              // a host said something
 
 	certMu sync.Mutex
 	cert   *tls.Certificate
@@ -130,6 +136,7 @@ func (s *Service) Remove(ctx context.Context, id string) (name string, err error
 	defer s.mu.Unlock()
 	delete(s.state, id)
 	delete(s.standby, id)
+	s.rollout.leave(id)
 	s.offered.wake()
 	return name, nil
 }

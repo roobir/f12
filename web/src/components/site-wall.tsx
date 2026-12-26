@@ -18,7 +18,7 @@ export function SiteWall({ draft }: { draft: Draft }) {
   const sites = byNeed(draft.sites, draft, live);
   const many = sites.length > 12;
   return (
-    <section aria-label="Sites">
+    <div>
       <ul
         className={cn(
           "grid gap-3",
@@ -44,7 +44,7 @@ export function SiteWall({ draft }: { draft: Draft }) {
           </Link>
         </p>
       )}
-    </section>
+    </div>
   );
 }
 
@@ -54,7 +54,7 @@ function Tile({ site, draft, live, blocked }: TileProps) {
   const condition = conditionOf(site, draft, live);
   const [shape, word] = conditions[condition];
   const traffic = live?.sites?.[site.id];
-  const fine = condition === "up" || condition === "unknown";
+  const fine = ["up", "unchecked", "unknown"].includes(condition);
   return (
     <li
       className={cn(
@@ -84,10 +84,14 @@ function Tile({ site, draft, live, blocked }: TileProps) {
       <div className="mt-auto flex flex-wrap justify-between gap-x-3 border-t pt-2 text-[13px]">
         <State state={shape}>{word}</State>
         {blocked > 0 && (
-          <span className="inline-flex items-center gap-1.5 text-stop" title="In the last 24 hours">
+          <Link
+            href={`/sites/${site.id}#attacks`}
+            className="relative z-10 inline-flex items-center gap-1.5 text-stop hover:underline"
+            title="In the last 24 hours"
+          >
             <Shield />
             {blocked} blocked
-          </span>
+          </Link>
         )}
       </div>
     </li>

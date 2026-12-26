@@ -19,7 +19,12 @@ export function useAllowed(need: Role): boolean {
   return !!data && rank[data.role] >= rank[need];
 }
 
-const pages: Record<string, Role> = { "/audit": "auditor", "/attacks": "auditor", "/users": "admin" };
+const pages: Record<string, Role> = {
+  "/audit": "auditor",
+  "/attacks": "auditor",
+  "/users": "admin",
+  "/syslog": "admin",
+};
 
 /** Whether a page is worth a link for this role. */
 export const mayOpen = (path: string, role: Role | undefined): boolean =>

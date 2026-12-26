@@ -5,6 +5,48 @@ the versions follow [SemVer](https://semver.org).
 
 ## [Unreleased]
 
+## [0.1.2] - 2026-12-26
+
+**Certificates without a public authority, a test of the filter for every site, syslog, and a new dashboard.** Install it from
+**System > Check for updates**, without interrupting traffic. Hosts that only carry traffic need the new image or `f12-lxc.sh update ID`
+this once; from the next version on, their control host updates them.
+
+### Added
+- Certificates without a public authority: F12's own small authority for the domains that you enter, which your devices trust
+  once, and self-signed certificates. Both also for IP addresses
+- **View** on every certificate: names, issuer, dates, serial number, fingerprint and chain, the sites that it fits, and what
+  visitors really get from each host. The same view before an import
+- **Test the filter** sends about 200 known attacks and ordinary requests through the filter of a site, without its app: what is
+  stopped, what your exceptions let through, and what another level would change. Also for all sites at once, and to print.
+  The same test of F12 itself is in `docs/filter-test.md`, beside the figures of an independent tool
+- Every site shows its own attacks: how many, the rules that found the most, and the last ten with **Allow this**
+- **News in the event log:** updates and how they went, hosts that take over, leave or return, published settings, sites that start to
+  block, certificates and rules. Problems and news are filtered and kept apart. A host says since when it is active
+- F12 looks for a new version once a day, and says so on the dashboard and in the event log, also when it closes a security
+  problem. It never installs one by itself, and the look can be turned off under **System**
+- A copy of the database before every update from the System page, which also says how the last update went
+- Hosts that only carry traffic can take an update from their control host, under **System > Versions of the hosts**. They check the
+  signature themselves and take turns. It works for the version after this one, because both sides need it
+- **Syslog export** to a log server or SIEM over UDP, TCP or TLS, as RFC 5424 or JSON: the event log, attacks, the audit log and,
+  if you want, every request. An outage loses nothing that is stored, and shows up as a problem. See `docs/syslog.md`
+- **Traffic now** under **Hosts**: a moving picture of the way from visitors to sites, which shows who carries the traffic and who
+  waits, also during a failover
+- An event when CrowdSec has had no address to block for a day
+- `f12 setup-code` shows the code for the first sign-in, and the log has it on a line of its own
+- Pages for the look of the interface and about F12, open to everyone
+
+### Changed
+- A site is no longer called healthy when nobody checks it. New pools get a simple check, and one click adds it to the others.
+  A site whose visitors only get errors counts as down, also without a check
+- **Check for updates** really asks again, at most once a minute, and says when it last did
+- The dashboard says first what needs you, then the figures. All sites are in one line that opens to a tile for each
+- With separate hosts, the dashboard no longer shows zeros and "down" for the first seconds after it is opened
+- An update whose answer got lost on the way is no longer shown as an error: the page waits for the new version. What a version
+  brings is shown with headings and lists
+- A host that is back disappears from the dashboard at once, and not a minute later
+- Lines of the event log in the container log say `event=SITE_DOWN` instead of `code=SITE_DOWN`: only the setup code is called code
+- Hosts, Attacks and System are tidier, and the sidebar never scrolls sideways
+
 ## [0.1.1] - 2026-12-26
 
 **A security update of the attack filter. Install it soon.** Coraza 3.9.0 closes 117 vulnerabilities, five of them high. Many let a request

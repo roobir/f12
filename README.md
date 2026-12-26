@@ -6,7 +6,7 @@ Core Rule Set. Run it as one container at home, or as several hosts that take ov
 
 > **F12 is young.** It works and is tested, but few people have used it yet. Try it beside what you have before you rely on it.
 
-- **Certificates** from Let's Encrypt over DNS-01, also wildcards, renewed by themselves
+- **Certificates** from Let's Encrypt over DNS-01, also wildcards, or from F12's own authority for your network, renewed by themselves
 - **Load balancing** with health checks, weights and standby servers
 - **Attack filter** for each site, which first learns what is normal and then blocks
 - **Sign-in** in front of any app, with OpenID Connect
@@ -28,7 +28,7 @@ Recorded with real F12 containers, two proxies and invented apps from [`demo/`](
 </tr>
 <tr>
 <td><b>From learning to blocking:</b> allow what is normal for the app, block the rest.<br><img src="docs/media/learning.gif" alt="Deciding on the findings of the learning report, then starting to block"></td>
-<td><b>Several hosts:</b> put one on standby, for example before you update its machine.<br><img src="docs/media/hosts.gif" alt="Putting a host on standby and back in service"></td>
+<td><b>Several hosts:</b> see who carries the traffic, and take one out of service before you update its machine.<br><img src="docs/media/hosts.gif" alt="Taking a host out of service and back, while the picture of the traffic follows"></td>
 </tr>
 <tr>
 <td><b>Every version is kept,</b> and you can go back to any of them.<br><img src="docs/media/versions.gif" alt="Going back to an earlier version"></td>
@@ -42,9 +42,9 @@ With Docker:
 
 ```sh
 mkdir f12 && cd f12
-curl -fsSLO https://raw.githubusercontent.com/roobir/f12/v0.1.1/deploy/aio/compose.yaml
+curl -fsSLO https://raw.githubusercontent.com/roobir/f12/v0.1.2/deploy/aio/compose.yaml
 docker compose up -d
-docker compose logs f12 | grep code=     # the one-time setup code
+docker compose exec f12 f12 setup-code   # the one-time code for the first sign-in
 ```
 
 Then open `https://<host>:8181` and enter the code. The browser warns once, because F12 made this certificate itself. Do not open
@@ -63,7 +63,7 @@ Most updates install from **System > Check for updates**, without interrupting t
 | Proxmox | `bash -c "$(curl -fsSL https://github.com/roobir/f12/releases/latest/download/f12-lxc.sh)" f12-lxc update ID` |
 | An installer from scripts.npf.network | Run the same command again |
 
-With two hosts, put one on **Standby** under **Hosts**, update it, choose **Back in service**, and then do the other.
+With two hosts, choose **Take out of service** for one under **Hosts**, update it, choose **Back in service**, and then do the other.
 
 ## Guides
 
@@ -71,6 +71,8 @@ With two hosts, put one on **Standby** under **Hosts**, update it, choose **Back
 |---|---|
 | [The attack filter](docs/attack-filter.md) | Learning, blocking, false alarms, support IDs, request limits, new rules, and what it cannot see |
 | [Sign-in](docs/sign-in.md) | For administrators and for visitors of a site |
+| [Syslog and SIEM](docs/syslog.md) | What F12 sends, and in which form |
+| [What the filter stops](docs/filter-test.md) | Measured, with its gaps |
 | [Blocking known attackers](docs/crowdsec.md) | With CrowdSec |
 | [Running F12](docs/operation.md) | Settings, certificates, scripts, events, export and import |
 | [More than one host](docs/hosts.md) | A pair with one address, separate proxies, PostgreSQL, load balancers, Kubernetes |

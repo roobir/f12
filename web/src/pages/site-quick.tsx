@@ -1,11 +1,12 @@
 // Quick mode's only form: a hostname and where its traffic goes.
 import { useState } from "react";
 import { useLocation } from "wouter";
-import { saveDraft, useAction } from "@/api/queries";
+import { saveDraft, useAction, useDraft } from "@/api/queries";
 import { Coverage } from "@/components/coverage";
 import { Actions } from "@/components/editor";
 import { Field, Form } from "@/components/form";
 import { Card, Page } from "@/components/layout";
+import { SiteAttacks } from "@/components/site-attacks";
 import { FilterMode } from "@/components/site-filter";
 import { SitePerformance } from "@/components/site-performance";
 import { Input, Switch } from "@/components/ui/controls";
@@ -27,6 +28,7 @@ export function QuickSiteForm({ existing }: { existing?: { form: QuickSite; part
   const [rewriteChosen, setRewriteChosen] = useState(existing !== undefined);
   const [, go] = useLocation();
   const saving = useAction(saveDraft);
+  const draft = useDraft().data;
   const change = (part: Partial<QuickSite>) => {
     const next = { ...form, ...part };
     if (!rewriteChosen && !("rewrite" in part)) next.rewrite = suggestsRewrite(next.host, parseTarget(next.target));
@@ -35,7 +37,11 @@ export function QuickSiteForm({ existing }: { existing?: { form: QuickSite; part
   const target = parseTarget(form.target);
   const invalid = form.target !== "" && !target;
   const done = { onSuccess: () => go("/sites") };
-  const save = () => target && form.host && saving.mutate(toObjects(form, target, existing?.parts), done);
+  const save = () =>
+    target &&
+    draft &&
+    form.host &&
+    saving.mutate(toObjects(form, target, draft?.monitors ?? [], existing?.parts), done);
   const remove = () => {
     if (!existing) return;
     const { site, pool, rewrite } = existing.parts;
@@ -133,6 +139,7 @@ export function QuickSiteForm({ existing }: { existing?: { form: QuickSite; part
         </Card>
         <Actions what="site" home="/sites" usedBy={[]} editor={{ isNew: !existing, busy: saving.isPending, remove }} />
       </Form>
+      {existing && <SiteAttacks site={existing.parts.site} />}
     </Page>
   );
 }

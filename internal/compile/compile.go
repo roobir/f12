@@ -38,6 +38,7 @@ type Input struct {
 	SignIn     map[string]SignInSecret // by provider
 	WAF        waf.Installation        // empty where F12 runs without the attack filter
 	Blocklist  string                  // the file with blocked addresses; it is there on every host
+	Requests   bool                    // tell F12 about each one, see package access
 	Roots      string                  // the file with the authorities that the system trusts; also on every host
 }
 

@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/roobir/f12/internal/acme"
+	"github.com/roobir/f12/internal/authority"
 	"github.com/roobir/f12/internal/blocklist"
 	"github.com/roobir/f12/internal/control"
 	"github.com/roobir/f12/internal/crowdsec"
@@ -25,6 +26,7 @@ import (
 	"github.com/roobir/f12/internal/secrets"
 	"github.com/roobir/f12/internal/store"
 	"github.com/roobir/f12/internal/store/storetest"
+	"github.com/roobir/f12/internal/syslog"
 	"github.com/roobir/f12/internal/watch"
 	"github.com/roobir/f12/internal/xds"
 )
@@ -65,9 +67,13 @@ func newSecondRig(t *testing.T) *rig {
 		t.Fatal(err)
 	}
 	firewall.Dir, firewall.Control = t.TempDir(), ctl
-	s := &Server{Store: st, Control: ctl, ACME: acme.NewManager(st, ctl.Refresh), Live: live.New(live.NewSampler("/none").Sample), Hosts: fleet, Rules: firewall, CrowdSec: crowdsec.New(ctl.CrowdSec, func(blocklist.List) {}), LocalEngine: true, Setup: &Setup{Token: "code"},
+	export, err := syslog.New(t.Context(), st)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := &Server{Store: st, Control: ctl, ACME: acme.NewManager(st, ctl.Refresh), Own: authority.NewService(st, ctl.Refresh), Live: live.New(live.NewSampler("/none").Sample), Hosts: fleet, Rules: firewall, CrowdSec: crowdsec.New(ctl.CrowdSec, func(blocklist.List) {}), Syslog: export, LocalEngine: true, Setup: &Setup{Token: "code", Done: func() {}},
 		Web: fstest.MapFS{"index.html": {Data: []byte("start page")}}, EngineUp: func(context.Context) bool { return false }}
-	s.Watch = &watch.Service{Store: st, Control: ctl, Hosts: fleet, Live: s.Live, Machine: machine.New(t.TempDir()), CrowdSec: s.CrowdSec, Local: true}
+	s.Watch = &watch.Service{Store: st, Control: ctl, Hosts: fleet, Live: s.Live, Machine: machine.New(t.TempDir()), CrowdSec: s.CrowdSec, Syslog: export, Local: true}
 	if err := s.Watch.Start(t.Context()); err != nil {
 		t.Fatal(err)
 	}

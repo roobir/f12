@@ -17,6 +17,7 @@ import (
 const (
 	attacksPage  = 100
 	countAttacks = 24 * time.Hour
+	topRules     = 5
 )
 
 func (s *Server) attackRoutes(mux *http.ServeMux) {
@@ -26,6 +27,10 @@ func (s *Server) attackRoutes(mux *http.ServeMux) {
 		err := s.Store.EachLearned(r.Context(), r.PathValue("site"), b.Add)
 		return b.Report(), err
 	})
+	s.read(mux, "GET /api/v1/attacks/rules/{site}", auth.RoleAuditor, func(r *http.Request) (any, error) {
+		return s.Store.TopRules(r.Context(), r.PathValue("site"), time.Now().Add(-countAttacks), topRules)
+	})
+	s.read(mux, "POST /api/v1/attacks/test/{site}", auth.RoleAuditor, s.examine)
 	s.read(mux, "GET /api/v1/attacks/counts", auth.RoleReader, func(r *http.Request) (any, error) {
 		return s.Store.AttackCounts(r.Context(), time.Now().Add(-countAttacks))
 	})

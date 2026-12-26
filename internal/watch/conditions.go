@@ -28,6 +28,8 @@ const (
 	CertFailed     = "CERT_FAILED"
 	ConfigProblem  = "CONFIG_PROBLEM"
 	CrowdSecLost   = "CROWDSEC_LOST"
+	SyslogFailed   = "SYSLOG_FAILED"
+	CrowdSecEmpty  = "CROWDSEC_EMPTY"
 	DiskLow        = "DISK_LOW"
 	MemoryHigh     = "MEMORY_HIGH"
 	CPUHigh        = "CPU_HIGH"
@@ -47,18 +49,19 @@ const (
 
 // view is everything that one round looks at.
 type view struct {
-	now      time.Time
-	config   *model.Config // that is live
-	problem  string        // of the live settings
-	local    bool          // this host carries traffic
-	sample   live.Sample
-	scripts  int64 // requests on which a script failed during this look
-	hosts    []hosts.View
-	certs    []store.Certificate
-	attacks  []store.AttackCount // within waveTime
-	crowdsec string
-	health   machine.Health
-	saving   error
+	now              time.Time
+	config           *model.Config // that is live
+	problem          string        // of the live settings
+	local            bool          // this host carries traffic
+	sample           live.Sample
+	scripts          int64 // requests on which a script failed during this look
+	hosts            []hosts.View
+	certs            []store.Certificate
+	attacks          []store.AttackCount // within waveTime
+	crowdsec, syslog string              // why there is no contact
+	noAddresses      bool                // from CrowdSec, for a day
+	health           machine.Health
+	saving           error
 }
 
 func (v view) conditions() (found []Condition, blind []string) {
@@ -91,10 +94,17 @@ func (v view) traffic(add func(Condition)) {
 			continue
 		}
 		members := v.sample.Pools[s.PoolID]
-		if len(members) > 0 && !slices.ContainsFunc(members, func(m live.Member) bool { return m.State == live.Healthy || m.State == live.Draining }) {
-			add(Condition{Code: SiteDown, Severity: Critical, Kind: "sites", Object: s.ID, Name: s.Name, Message: s.Name + " has no server that answers."})
+		traffic := v.sample.Sites[s.ID]
+		down := Condition{Code: SiteDown, Severity: Critical, Kind: "sites", Object: s.ID, Name: s.Name}
+		switch {
+		case len(members) > 0 && !slices.ContainsFunc(members, func(m live.Member) bool { return m.State != live.Failed && m.State != live.Offline }):
+			down.Message = s.Name + " has no server that answers."
+			add(down)
+		case traffic.Failing:
+			down.Message = s.Name + " does not answer: the last requests all failed with 502, 503 or 504."
+			add(down)
 		}
-		if t := v.sample.Sites[s.ID]; t.PerSecond >= enoughTraffic && t.Errors >= errorShare*t.PerSecond {
+		if t := traffic; t.PerSecond >= enoughTraffic && t.Errors >= errorShare*t.PerSecond {
 			add(Condition{Code: ErrorRateHigh, Severity: Warning, Kind: "sites", Object: s.ID, Name: s.Name, Rounds: 2,
 				Message: fmt.Sprintf("%.0f%% of the requests to %s fail (5xx).", min(100, 100*t.Errors/t.PerSecond), s.Name)})
 		}
@@ -129,5 +139,12 @@ func (v view) fleet(add func(Condition)) {
 	}
 	if v.crowdsec != "" {
 		add(Condition{Code: CrowdSecLost, Severity: Warning, Kind: "crowdsec", Name: "CrowdSec", Message: "No news from CrowdSec: " + v.crowdsec})
+	}
+	if v.syslog != "" {
+		add(Condition{Code: SyslogFailed, Severity: Warning, Kind: "system", Name: "Syslog", Message: "The syslog server cannot be reached: " + v.syslog})
+	}
+	if v.noAddresses {
+		add(Condition{Code: CrowdSecEmpty, Severity: Warning, Kind: "crowdsec", Name: "CrowdSec",
+			Message: "CrowdSec answers, but has had no address to block for a day. Check there that it is enrolled and that its lists arrive."})
 	}
 }

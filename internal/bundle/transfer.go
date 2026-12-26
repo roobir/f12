@@ -5,10 +5,7 @@ package bundle
 import (
 	"context"
 	"fmt"
-	"slices"
 	"strings"
-
-	"github.com/google/uuid"
 
 	"github.com/roobir/f12/internal/acme"
 	"github.com/roobir/f12/internal/certs"
@@ -44,6 +41,9 @@ func Collect(ctx context.Context, st *store.Store, m *acme.Manager) (*Bundle, er
 	if b.ClientSecrets, err = clientSecrets(ctx, st, config); err != nil {
 		return nil, err
 	}
+	if b.Authority, err = ownAuthority(ctx, st); err != nil {
+		return nil, err
+	}
 	b.ACME, err = m.Export(ctx)
 	return b, err
 }
@@ -67,9 +67,14 @@ func (b *Bundle) Import(ctx context.Context, st *store.Store, m *acme.Manager, o
 	if err != nil {
 		return nil, err
 	}
+	renewable, note, err := b.takeAuthority(ctx, st, o.Lab)
+	if err != nil {
+		return nil, err
+	}
+	notes = appendNote(notes, note)
 	add := []store.CertificateWithKey{}
 	for _, c := range b.Certificates {
-		x, problem := c.convert(have, o.Lab)
+		x, problem := c.convert(have, o.Lab, renewable)
 		if problem != "" {
 			notes = append(notes, fmt.Sprintf("The certificate for %s was left out: %s.", strings.Join(c.Names, ", "), problem))
 			continue
@@ -80,9 +85,7 @@ func (b *Bundle) Import(ctx context.Context, st *store.Store, m *acme.Manager, o
 	if err != nil {
 		return nil, err
 	}
-	if note != "" {
-		notes = append(notes, note)
-	}
+	notes = appendNote(notes, note)
 	if !o.Merge && b.Config.Settings.CrowdSec.On() {
 		notes = append(notes, "The key for CrowdSec was left out. Every F12 needs its own, because CrowdSec remembers by key what it has told.")
 	}
@@ -99,46 +102,17 @@ func (b *Bundle) Import(ctx context.Context, st *store.Store, m *acme.Manager, o
 	return notes, nil
 }
 
+func appendNote(notes []string, note string) []string {
+	if note == "" {
+		return notes
+	}
+	return append(notes, note)
+}
+
 func isolate(c *model.Config) {
 	for _, p := range c.Pools {
 		for i := range p.Members {
 			p.Members[i].State = model.MemberOffline
 		}
 	}
-}
-
-// convert returns the certificate as a new one for this installation, or the reason to leave it out.
-func (c Certificate) convert(have []store.Certificate, lab bool) (x store.CertificateWithKey, problem string) {
-	if len(c.Names) == 0 || slices.ContainsFunc(c.Names, func(n string) bool { return !model.ValidHost(n) }) {
-		return x, "it has no valid names"
-	}
-	if c.Kind != "" && !slices.Contains(certs.Kinds, c.Kind) {
-		return x, "it needs a kind of key that this F12 does not know"
-	}
-	if slices.ContainsFunc(have, func(h store.Certificate) bool { return coversAll(h.Names, c.Names) }) {
-		return x, "one here already covers these names"
-	}
-	x.Certificate = store.Certificate{ID: uuid.NewString(), Names: c.Names, Source: store.SourceACME, Status: store.CertPending, KeyKind: c.Kind}
-	renewable := c.Source == store.SourceACME && !lab
-	if !renewable {
-		x.Source = store.SourceImport
-	}
-	if c.Chain == "" && !renewable {
-		return x, "it was not issued yet"
-	}
-	if c.Chain == "" {
-		return x, ""
-	}
-	pair, err := certs.Parse([]byte(c.Chain), []byte(c.Key))
-	if err != nil {
-		return x, err.Error()
-	}
-	x.Status, x.NotAfter, x.Chain, x.Key = store.CertReady, pair.Leaf.NotAfter.Unix(), c.Chain, pair.Key
-	return x, ""
-}
-
-func coversAll(have, names []string) bool {
-	return !slices.ContainsFunc(names, func(n string) bool {
-		return !slices.ContainsFunc(have, func(h string) bool { return model.CertCovers(h, n) })
-	})
 }

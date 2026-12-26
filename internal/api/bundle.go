@@ -8,6 +8,7 @@ import (
 
 	"github.com/roobir/f12/internal/auth"
 	"github.com/roobir/f12/internal/bundle"
+	"github.com/roobir/f12/internal/store"
 )
 
 func (s *Server) bundleRoutes(mux *http.ServeMux) {
@@ -40,6 +41,9 @@ func (s *Server) exportBundle(r *http.Request) (string, any, error) {
 		return "", nil, err
 	}
 	data, err := b.Seal(in.Passphrase)
+	if err == nil {
+		s.Store.AddNews(r.Context(), store.Incident{Code: "EXPORT_MADE", Kind: "system", Name: "Export", Message: currentUser(r).Name + " exported the settings, with all keys and passwords in an encrypted file."})
+	}
 	return "", bundleFile{data}, err
 }
 

@@ -9,6 +9,7 @@ import (
 
 	"github.com/roobir/f12/internal/acme"
 	"github.com/roobir/f12/internal/auth"
+	"github.com/roobir/f12/internal/authority"
 	"github.com/roobir/f12/internal/control"
 	"github.com/roobir/f12/internal/crowdsec"
 	"github.com/roobir/f12/internal/hosts"
@@ -17,6 +18,7 @@ import (
 	"github.com/roobir/f12/internal/rules"
 	"github.com/roobir/f12/internal/standby"
 	"github.com/roobir/f12/internal/store"
+	"github.com/roobir/f12/internal/syslog"
 	"github.com/roobir/f12/internal/update"
 	"github.com/roobir/f12/internal/watch"
 )
@@ -26,6 +28,7 @@ type Server struct {
 	Store   *store.Store
 	Control *control.Controller
 	ACME    *acme.Manager
+	Own     *authority.Service // signs for sites without a public authority
 	Live    *live.Hub
 	Updater *update.Updater
 	// Launcher is nil when F12 runs without one, as in development.
@@ -36,8 +39,10 @@ type Server struct {
 	Web        fs.FS // the built interface
 	Hosts      *hosts.Service
 	Rules      *rules.Service
+	Syslog     *syslog.Service
 	CrowdSec   *crowdsec.Service
 	Watch      *watch.Service
+	HTTPS      string // where a visitor on this host reaches the proxy
 	Envoy      string // path to the binary, which also checks scripts
 	RunDir     string // for short-lived files
 	// LocalEngine says that this host carries traffic itself. EngineUp then speaks for it, and
@@ -63,6 +68,7 @@ func (s *Server) Handler() http.Handler {
 	s.configRoutes(mux)
 	s.certificateRoutes(mux)
 	s.requestRoutes(mux)
+	s.authorityRoutes(mux)
 	s.systemRoutes(mux)
 	s.userRoutes(mux)
 	s.secondFactorRoutes(mux)
@@ -75,6 +81,7 @@ func (s *Server) Handler() http.Handler {
 	s.healthRoutes(mux)
 	s.scriptRoutes(mux)
 	s.crowdSecRoutes(mux)
+	s.syslogRoutes(mux)
 	mux.HandleFunc("/api/", func(w http.ResponseWriter, _ *http.Request) {
 		fail(w, httpError{http.StatusNotFound, "no such endpoint"})
 	})
@@ -131,19 +138,5 @@ func (s *Server) signedIn(role string, next http.HandlerFunc) http.Handler {
 			return
 		}
 		next(w, r.WithContext(context.WithValue(r.Context(), userKey{}, u)))
-	})
-}
-
-func secureHeaders(next http.Handler) http.Handler {
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		h := w.Header()
-		h.Set("Content-Security-Policy", "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'")
-		h.Set("X-Content-Type-Options", "nosniff")
-		h.Set("Referrer-Policy", "no-referrer")
-		h.Set("Cross-Origin-Opener-Policy", "same-origin")
-		h.Set("Cross-Origin-Resource-Policy", "same-origin")
-		h.Set("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
-		// No HSTS: with a self-signed certificate it would lock the administrator out for good.
-		next.ServeHTTP(w, r)
 	})
 }

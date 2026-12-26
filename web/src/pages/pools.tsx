@@ -4,7 +4,7 @@ import type { Pool } from "@/api/model";
 import { ObjectList } from "@/components/object-list";
 import { State } from "@/components/state";
 import { usesPool } from "@/lib/quick";
-import { liveMember, memberState } from "@/lib/site-view";
+import { liveMember, memberState, stateNames } from "@/lib/site-view";
 import { algorithms } from "./pool-options";
 
 export const Pools = () => (
@@ -39,7 +39,7 @@ function Members({ pool }: { pool: Pool }) {
                 {m.address}:{m.port}
               </code>{" "}
               <span className="text-muted">
-                {state === "unknown" ? "not in use yet" : state}
+                {stateNames[state]}
                 {live && live.active > 0 && `, ${live.active} active`}
               </span>
             </State>

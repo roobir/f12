@@ -10,6 +10,10 @@ type Editable = Exclude<Kind, "settings">;
 export type Editor<K extends Editable> = {
   draft: Draft;
   isNew: boolean;
+  /** There are changes that are not saved. */
+  unsaved: boolean;
+  /** The object as it is stored; missing for a new one. */
+  stored?: Stored<K>;
   body: Bodies[K];
   change: (part: Partial<Bodies[K]>) => void;
   save: () => void;
@@ -21,6 +25,8 @@ export type Editor<K extends Editable> = {
 type Options<K extends Editable> = {
   /** Saves what does not belong in the draft, once the object is there. */
   after?: (body: Bodies[K]) => Promise<unknown>;
+  /** Turns the edited object into all that has to be saved with it, itself first. */
+  complete?: (object: Stored<K>, draft: Draft) => Stored[];
 };
 
 /** Returns null while loading and "missing" if the object is gone. The address "new" creates one. */
@@ -47,9 +53,11 @@ export function useEditor<K extends Editable>(
   return {
     draft,
     isNew: object.version === 0,
+    unsaved: edited !== null,
+    stored,
     body: object.body,
     change: (part) => setEdited({ ...object, body: { ...object.body, ...part } }),
-    save: () => saving.mutate({ save: [object as Stored] }, done),
+    save: () => saving.mutate({ save: options.complete?.(object, draft) ?? [object as Stored] }, done),
     remove: () => saving.mutate({ save: [], remove: [object as Stored] }, done),
     busy: saving.isPending,
     error: saving.error,

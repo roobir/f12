@@ -7,11 +7,12 @@ import { PoolConnection } from "@/components/pool-connection";
 import { PoolPersistence } from "@/components/pool-persistence";
 import { Input, Select } from "@/components/ui/controls";
 import { type Editor, useEditor } from "@/lib/editor";
+import { simpleCheck, withCheck } from "@/lib/health-check";
 import { usesPool } from "@/lib/quick";
 import { algorithms } from "./pool-options";
 
 export function PoolEditor({ id }: { id: string }) {
-  const editor = useEditor("pools", id, "/pools");
+  const editor = useEditor("pools", id, "/pools", { complete: withCheck });
   const users = editor && editor !== "missing" ? editor.draft.sites.filter((s) => usesPool(s.body, id)) : [];
   return (
     <EditorPage what="pool" home="/pools" editor={editor} usedBy={users.map((s) => s.body.name)}>
@@ -20,7 +21,11 @@ export function PoolEditor({ id }: { id: string }) {
   );
 }
 
-function Fields({ editor: { body: pool, change, draft } }: { editor: Editor<"pools"> }) {
+function Fields({ editor: { body: pool, change, draft, isNew } }: { editor: Editor<"pools"> }) {
+  const simple = simpleCheck(draft.monitors);
+  // Until somebody chooses, a new pool shows the check that it gets.
+  const proposed = isNew && pool.monitorId === undefined ? simple.monitor.id : "";
+  const monitors = proposed && simple.isNew ? [simple.monitor, ...draft.monitors] : draft.monitors;
   return (
     <>
       <Card title="General">
@@ -42,9 +47,9 @@ function Fields({ editor: { body: pool, change, draft } }: { editor: Editor<"poo
             {(c) => (
               <Select
                 {...c}
-                options={[["", "None"], ...draft.monitors.map((m) => [m.id, m.body.name] as const)]}
-                value={pool.monitorId ?? ""}
-                onChange={(id) => change({ monitorId: id || undefined })}
+                options={[["", "None"], ...monitors.map((m) => [m.id, m.body.name] as const)]}
+                value={pool.monitorId ?? proposed}
+                onChange={(id) => change({ monitorId: id || (isNew ? "" : undefined) })}
               />
             )}
           </Field>

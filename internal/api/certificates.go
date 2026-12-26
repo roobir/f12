@@ -17,10 +17,11 @@ import (
 	"github.com/roobir/f12/internal/xds"
 )
 
-const maxNames = 100 // Let's Encrypt's limit per certificate
-
 func (s *Server) certificateRoutes(mux *http.ServeMux) {
-	s.read(mux, "GET /api/v1/certificates", auth.RoleReader, func(r *http.Request) (any, error) { return s.Store.Certificates(r.Context()) })
+	s.read(mux, "GET /api/v1/certificates", auth.RoleReader, s.listCertificates)
+	s.read(mux, "GET /api/v1/certificates/{id}", auth.RoleReader, s.lookIntoCertificate)
+	s.read(mux, "GET /api/v1/certificates/{id}/served", auth.RoleReader, s.servedCertificate)
+	s.read(mux, "POST /api/v1/certificates/inspect", auth.RoleOperator, s.inspectCertificate)
 	s.change(mux, "POST /api/v1/certificates", auth.RoleOperator, "ordered certificate", s.orderCertificate)
 	s.change(mux, "POST /api/v1/certificates/import", auth.RoleOperator, "imported certificate", s.importCertificate)
 	s.change(mux, "POST /api/v1/certificates/{id}/retry", auth.RoleOperator, "retried certificate", func(r *http.Request) (string, any, error) {
@@ -73,7 +74,7 @@ func (s *Server) orderCertificate(r *http.Request) (string, any, error) {
 			names = append(names, n)
 		}
 	}
-	if len(names) == 0 || len(names) > maxNames {
+	if len(names) == 0 || len(names) > certs.MaxNames {
 		return "", nil, httpError{http.StatusUnprocessableEntity, "enter between 1 and 100 hostnames"}
 	}
 	if _, err := s.ACME.Account(r.Context()); err != nil {
@@ -96,14 +97,19 @@ func (s *Server) importCertificate(r *http.Request) (string, any, error) {
 	if err != nil {
 		return "", nil, httpError{http.StatusUnprocessableEntity, err.Error()}
 	}
-	c := store.Certificate{ID: uuid.NewString(), Names: pair.Leaf.DNSNames, Source: store.SourceImport, Status: store.CertReady,
+	c := store.Certificate{ID: uuid.NewString(), Names: certs.Names(pair.Leaf), Source: store.SourceImport, Status: store.CertReady,
 		NotAfter: pair.Leaf.NotAfter.Unix(), Chain: in.Chain}
 	if err := s.Store.SaveIssued(r.Context(), c, pair.Key); err != nil {
 		return "", nil, err
 	}
-	if err := s.refresh(r.Context()); err != nil {
-		// Envoy is the final judge, e.g. of key sizes. Do not keep what it refuses.
-		return "", nil, errors.Join(err, s.Store.DeleteCertificate(r.Context(), c.ID), s.refresh(r.Context()))
+	return s.serve(r.Context(), c)
+}
+
+// serve gives a new certificate to the proxy, which is the final judge, for example of key sizes. What it
+// refuses is not kept.
+func (s *Server) serve(ctx context.Context, c store.Certificate) (string, any, error) {
+	if err := s.refresh(ctx); err != nil {
+		return "", nil, errors.Join(err, s.Store.DeleteCertificate(ctx, c.ID), s.refresh(ctx))
 	}
 	return strings.Join(c.Names, ", "), c, nil
 }

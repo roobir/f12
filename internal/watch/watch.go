@@ -13,6 +13,7 @@ import (
 	"github.com/roobir/f12/internal/live"
 	"github.com/roobir/f12/internal/machine"
 	"github.com/roobir/f12/internal/store"
+	"github.com/roobir/f12/internal/syslog"
 )
 
 const (
@@ -30,6 +31,7 @@ type Service struct {
 	Live     *live.Hub
 	Machine  *machine.Meter
 	CrowdSec *crowdsec.Service
+	Syslog   *syslog.Service
 	Local    bool // this host carries traffic
 
 	tracker *tracker
@@ -43,9 +45,6 @@ func (s *Service) Start(ctx context.Context) (err error) {
 	s.tracker, err = newTracker(ctx, s.Store)
 	return err
 }
-
-// Current lists the problems that go on.
-func (s *Service) Current() []store.Incident { return s.tracker.current() }
 
 // Saving returns why settings cannot be stored, or nil.
 func (s *Service) Saving() error {
@@ -84,6 +83,11 @@ func (s *Service) look(ctx context.Context) (view, error) {
 	v := view{now: time.Now(), config: snapshot.Config, problem: problem, local: s.Local, health: s.Machine.Health(), saving: saving}
 	if c := s.CrowdSec.Status(); c.Alert {
 		v.crowdsec = c.Problem
+	} else if c.Empty {
+		v.noAddresses = true
+	}
+	if _, export := s.Syslog.Current(); export.Alert {
+		v.syslog = export.Problem
 	}
 	v.sample, v.scripts = s.watch(ctx)
 	var err1, err2, err3 error
@@ -106,7 +110,7 @@ func (s *Service) watch(ctx context.Context) (last live.Sample, scripts int64) {
 			return last, scripts
 		case <-end:
 			for id, sum := range sites {
-				last.Sites[id] = live.Site{PerSecond: sum.PerSecond / n, Errors: sum.Errors / n}
+				last.Sites[id] = live.Site{PerSecond: sum.PerSecond / n, Errors: sum.Errors / n, Failing: sum.Failing}
 			}
 			return last, scripts
 		case sample, open := <-samples:
@@ -123,6 +127,7 @@ func (s *Service) watch(ctx context.Context) (last live.Sample, scripts int64) {
 				sum := sites[id]
 				sum.PerSecond += now.PerSecond
 				sum.Errors += now.Errors
+				sum.Failing = now.Failing // the newest look counts
 				sites[id] = sum
 			}
 		}

@@ -19,6 +19,15 @@ const shapes = {
     color: "text-traffic",
     shape: <path d="M6 .5 11 2.3v3.6c0 2.7-2 4.7-5 5.6-3-.9-5-2.9-5-5.6V2.3z" fill="currentColor" />,
   },
+  unchecked: {
+    color: "text-muted",
+    shape: (
+      <>
+        <circle cx="6" cy="6" r="4.5" fill="none" stroke="currentColor" strokeWidth="1.5" strokeDasharray="2.4 1.8" />
+        <circle cx="6" cy="6" r="1.4" fill="currentColor" />
+      </>
+    ),
+  },
   unknown: {
     color: "text-muted",
     shape: <circle cx="6" cy="6" r="4.5" fill="none" stroke="currentColor" strokeWidth="1.5" />,

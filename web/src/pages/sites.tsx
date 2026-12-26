@@ -3,6 +3,7 @@ import { useState } from "react";
 import { Link, useSearchParams } from "wouter";
 import { useLive } from "@/api/live";
 import { type Draft, useDraft } from "@/api/queries";
+import { CheckAll } from "@/components/check-all";
 import { Failure } from "@/components/form";
 import { Empty, Loading, Page } from "@/components/layout";
 import { SiteList } from "@/components/site-list";
@@ -46,6 +47,7 @@ function AllSites({ draft }: { draft: Draft }) {
       about={sites.length === all ? count(all, "site") : `${sites.length} of ${count(all, "site")}`}
       action={<AddSite />}
     >
+      <CheckAll draft={draft} />
       <SiteSearch draft={draft} search={search} onChange={change} />
       {sites.length === 0 ? (
         <Empty

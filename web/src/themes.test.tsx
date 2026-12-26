@@ -63,7 +63,7 @@ test.each(themes)("%s can be read", (theme) => {
 });
 
 test("a chosen theme is used at once and remembered", async () => {
-  open("/", {});
+  open("/appearance", {});
   expect(((await screen.findByRole("radio", { name: "Deep slate" })) as HTMLInputElement).checked).toBe(true);
   await userEvent.click(screen.getByRole("radio", { name: "Dark green" }));
   expect(document.documentElement.dataset.theme).toBe("green");

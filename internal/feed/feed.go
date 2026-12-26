@@ -17,7 +17,11 @@ import (
 const Default = "https://api.github.com/repos/roobir/f12/releases?per_page=100"
 
 const (
-	cacheFor        = time.Hour // GitHub allows 60 anonymous requests per hour and address
+	// Hourly is how old the list may be when nobody asks. GitHub allows 60 anonymous requests per hour and address.
+	Hourly = time.Hour
+	// Asked is how old it may be when a person asks.
+	Asked = time.Minute
+
 	maxDocument     = 16 << 20
 	documentTimeout = 30 * time.Second
 )
@@ -41,12 +45,12 @@ type Feed struct {
 // New creates a feed for the address of a list.
 func New(url string) *Feed { return &Feed{url: url, http: &http.Client{}} }
 
-// Releases returns everything that is published, without drafts and previews. The list is read at
-// most once per hour.
-func (f *Feed) Releases(ctx context.Context) ([]Release, error) {
+// Releases returns everything that is published, without drafts and previews. It reads the
+// list again if that is older than maxAge.
+func (f *Feed) Releases(ctx context.Context, maxAge time.Duration) ([]Release, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	if f.list != nil && time.Since(f.read) < cacheFor {
+	if f.list != nil && time.Since(f.read) < maxAge {
 		return f.list, nil
 	}
 	raw, err := f.Document(ctx, f.url)

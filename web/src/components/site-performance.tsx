@@ -36,7 +36,7 @@ export function SitePerformance({ id }: { id: string }) {
           <Figure name="Over the limit/s">{now && perSecond(now.refusedPerSecond)}</Figure>
           <Figure name="Attacks, 24 hours">
             {counts && (
-              <Link href="/attacks" className="hover:underline">
+              <Link href={`/attacks?site=${id}#events`} className="hover:underline">
                 {(counts.blocked + counts.learned).toLocaleString("en")}
               </Link>
             )}

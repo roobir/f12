@@ -5,6 +5,7 @@ import { useAction, useRulesOffer } from "@/api/queries";
 import { toBase64 } from "@/lib/files";
 import { useAllowed } from "@/lib/roles";
 import { Failure, Field, Form } from "./form";
+import { ReleaseNotes } from "./release-notes";
 import { State } from "./state";
 import { Button } from "./ui/button";
 import { Input } from "./ui/controls";
@@ -32,11 +33,7 @@ export function NewRules() {
               <State state="failed">They close a serious gap.</State>
             </p>
           )}
-          {found.changelog && (
-            <pre className="mt-2 max-h-52 overflow-auto rounded-md border bg-panel p-3 font-sans whitespace-pre-wrap">
-              {found.changelog}
-            </pre>
-          )}
+          {found.changelog && <ReleaseNotes text={found.changelog} />}
           {admin && (
             <Button
               look="go"

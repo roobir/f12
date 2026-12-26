@@ -1,6 +1,6 @@
 package api
 
-// Status, live figures, versions and updates, and the audit log.
+// Status, live figures and the audit log.
 
 import (
 	"encoding/json"
@@ -14,16 +14,19 @@ import (
 	"github.com/roobir/f12/internal/launcher"
 	"github.com/roobir/f12/internal/release"
 	"github.com/roobir/f12/internal/store"
+	"github.com/roobir/f12/internal/update"
 )
 
 const auditLength = 500
 
 // Status is the answer to "is everything all right?".
 type Status struct {
-	Snapshot *store.Snapshot  `json:"snapshot"` // without its configuration
-	Problem  string           `json:"problem,omitempty"`
-	EngineUp bool             `json:"engineUp"`
-	Version  string           `json:"version"`
+	Snapshot *store.Snapshot `json:"snapshot"` // without its configuration
+	Problem  string          `json:"problem,omitempty"`
+	EngineUp bool            `json:"engineUp"`
+	Version  string          `json:"version"`
+	// Engine names the versions of Envoy and the attack filter that this version of F12 belongs to.
+	Engine   string           `json:"engine"`
 	Launcher *launcher.Status `json:"launcher,omitempty"`
 	// LocalEngine is false on a control host that leaves all traffic to others.
 	LocalEngine bool `json:"localEngine"`
@@ -34,43 +37,34 @@ type Status struct {
 	HostsFailed []string `json:"hostsFailed,omitempty"`
 	// CrowdSecProblem is why there is no news about addresses to block, once that lasts.
 	CrowdSecProblem string `json:"crowdSecProblem,omitempty"`
+	// Offer is what the last look for new versions found, if there was one since the start.
+	Offer *update.Offer `json:"offer,omitempty"`
+	// LooksForUpdates says that F12 looks once a day.
+	LooksForUpdates bool `json:"looksForUpdates"`
 }
 
 func (s *Server) systemRoutes(mux *http.ServeMux) {
+	s.updateRoutes(mux)
 	s.read(mux, "GET /api/v1/status", auth.RoleReader, s.status)
 	mux.Handle("GET /api/v1/live", s.signedIn(auth.RoleReader, s.stream))
 	s.read(mux, "GET /api/v1/audit", auth.RoleAuditor, func(r *http.Request) (any, error) { return s.Store.AuditLog(r.Context(), auditLength) })
-	s.read(mux, "GET /api/v1/update", auth.RoleOperator, func(r *http.Request) (any, error) {
-		offer, err := s.Updater.Check(r.Context())
-		if err != nil {
-			return nil, httpError{http.StatusBadGateway, err.Error()}
-		}
-		return offer, nil
-	})
-	s.change(mux, "POST /api/v1/update/{version}", auth.RoleAdmin, "installed update", s.install)
-	s.change(mux, "DELETE /api/v1/update/alert", auth.RoleOperator, "dismissed update alert", func(r *http.Request) (string, any, error) {
-		return "", nil, s.withLauncher(func(c *launcher.Client) error { return c.DismissAlert(r.Context()) })
-	})
 	s.change(mux, "POST /api/v1/engine/restart", auth.RoleAdmin, "restarted engine", func(r *http.Request) (string, any, error) {
 		return "", nil, s.withLauncher(func(c *launcher.Client) error { return c.RestartEngine(r.Context()) })
 	})
-}
-
-func (s *Server) withLauncher(do func(*launcher.Client) error) error {
-	if s.Launcher == nil {
-		return httpError{http.StatusConflict, "F12 was started without its launcher"}
-	}
-	if err := do(s.Launcher); err != nil {
-		return httpError{http.StatusConflict, err.Error()}
-	}
-	return nil
 }
 
 func (s *Server) status(r *http.Request) (any, error) {
 	active, problem := s.Control.Active()
 	head := *active
 	head.Config = nil
-	out := Status{Snapshot: &head, Problem: problem, EngineUp: s.EngineUp(r.Context()), Version: release.Current, LocalEngine: s.LocalEngine, AttackFilter: s.Control.CanFilter()}
+	out := Status{Snapshot: &head, Problem: problem, EngineUp: s.EngineUp(r.Context()), Version: release.Current, Engine: release.Engine, LocalEngine: s.LocalEngine, AttackFilter: s.Control.CanFilter()}
+	if s.Updater != nil {
+		out.Offer = s.Updater.Latest()
+	}
+	var err error
+	if out.LooksForUpdates, err = s.Store.LooksForUpdates(r.Context()); err != nil {
+		return nil, err
+	}
 	if c := s.CrowdSec.Status(); c.Alert {
 		out.CrowdSecProblem = c.Problem
 	}
@@ -96,14 +90,6 @@ func (s *Server) status(r *http.Request) (any, error) {
 		out.Launcher = l
 	}
 	return out, nil
-}
-
-func (s *Server) install(r *http.Request) (string, any, error) {
-	v := r.PathValue("version")
-	if s.UpdatesOff != "" {
-		return v, nil, httpError{http.StatusConflict, "updates are off: " + s.UpdatesOff}
-	}
-	return v, nil, s.withLauncher(func(*launcher.Client) error { return s.Updater.Install(r.Context(), v) })
 }
 
 // stream sends live figures as server-sent events until the browser leaves or the session ends.

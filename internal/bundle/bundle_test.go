@@ -195,7 +195,7 @@ func TestANameTakenByAnotherObjectStopsTheMerge(t *testing.T) {
 
 func TestExpiredCertificatesAreLeftOut(t *testing.T) {
 	c := Certificate{Names: []string{"a.test"}, Source: store.SourceImport, Chain: "old", Key: "old"}
-	if _, problem := c.convert(nil, false); problem == "" {
+	if _, problem := c.convert(nil, false, false); problem == "" {
 		t.Error("an unusable certificate was accepted")
 	}
 }

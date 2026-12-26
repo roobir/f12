@@ -33,12 +33,21 @@ func (s *Store) Secret(ctx context.Context, name string) ([]byte, error) {
 	return s.box.Open(name, sealed)
 }
 
+// DeleteSecret forgets a value. It is no error if there is none.
+func (s *Store) DeleteSecret(ctx context.Context, name string) error {
+	_, err := s.db.ExecContext(ctx, `DELETE FROM secrets WHERE name = ?`, name)
+	return err
+}
+
 // Certificate states and sources.
 const (
 	SourceACME   = "acme"
 	SourceImport = "import"
 	// SourceRequest is signed by an authority that F12 cannot talk to; see certs.Request.
 	SourceRequest = "request"
+	// SourceOwn is signed by F12's own authority, and SourceSelf only by its own key.
+	SourceOwn  = "own"
+	SourceSelf = "self"
 
 	CertPending = "pending" // waiting for first issue
 	CertReady   = "ready"
@@ -48,7 +57,7 @@ const (
 type Certificate struct {
 	ID        string   `json:"id"`
 	Names     []string `json:"names"`
-	Source    string   `json:"source"` // SourceACME, SourceImport or SourceRequest
+	Source    string   `json:"source"` // see above
 	Status    string   `json:"status"`
 	NotAfter  int64    `json:"notAfter"`
 	LastError string   `json:"lastError"`

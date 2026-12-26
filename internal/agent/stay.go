@@ -14,6 +14,7 @@ import (
 	"github.com/roobir/f12/internal/link"
 	"github.com/roobir/f12/internal/live"
 	"github.com/roobir/f12/internal/pki"
+	"github.com/roobir/f12/internal/served"
 	"github.com/roobir/f12/internal/waf/attack"
 )
 
@@ -42,6 +43,9 @@ func (a *Agent) stay(ctx context.Context) error {
 			return ctx.Err()
 		})
 	}
+	if a.opt.Requests != nil {
+		g.Go(func() error { return a.requests(ctx, &c) })
+	}
 	return g.Wait()
 }
 
@@ -69,7 +73,7 @@ func (a *Agent) fetch(ctx context.Context, c *atomic.Pointer[client]) error {
 // tell reports regularly, and at once when the proxy has judged new settings.
 func (a *Agent) tell(ctx context.Context, c *atomic.Pointer[client]) error {
 	sampler, watched, renewed := live.NewSampler(a.opt.Machine.AdminSocket), false, time.Time{}
-	p := &pulse{}
+	p, check := &pulse{}, []string(nil)
 	for {
 		if a.id.expired() { // cut off for weeks; from here only a new code helps
 			return errExpired
@@ -83,11 +87,15 @@ func (a *Agent) tell(ctx context.Context, c *atomic.Pointer[client]) error {
 			}
 		}
 		r := a.proxy.report()
-		r.Version, r.Engine = a.opt.Version, a.opt.Engine
+		r.Version, r.Engine, r.Started = a.opt.Version, a.opt.Engine, a.started.Unix()
 		r.EngineUp, r.Standby, r.Shared = a.opt.Machine.Report(ctx)
+		r.Updates = a.updatesReport(ctx)
 		if watched {
 			s := sampler.Sample(ctx)
 			r.Sample = &s
+		}
+		if len(check) > 0 {
+			r.Served = served.Look(ctx, a.opt.HTTPS, check)
 		}
 		p.into(&r, time.Now())
 		var reply link.Reply
@@ -97,12 +105,15 @@ func (a *Agent) tell(ctx context.Context, c *atomic.Pointer[client]) error {
 			return err // fetch logs all other problems
 		}
 		p.note(start, time.Now(), err)
-		watched = reply.Watched
+		watched, check = reply.Watched, reply.Check
+		if err == nil {
+			a.update(ctx, reply.Update, c.Load())
+		}
 		if reply.Standby != nil {
 			a.opt.Machine.Set(ctx, *reply.Standby)
 		}
 		every := reportEvery
-		if watched {
+		if watched || len(check) > 0 {
 			every = whenWatched
 		}
 		select {

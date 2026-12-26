@@ -20,8 +20,8 @@ type reading struct {
 }
 
 type counters struct {
-	total, errors, refused, listed int64
-	millis                         float64
+	total, errors, gateway, refused, listed int64
+	millis                                  float64
 }
 
 // since turns two readings into rates. Counters restart at zero with Envoy, so a lower value
@@ -54,7 +54,7 @@ type envoy struct{ socket string }
 // about listed addresses. "completed" includes requests that no backend answered; "total" does
 // not, but it exists before the first request, and so shows which sites are live.
 var siteStat = regexp.MustCompile(`^(?:vhost|site|http\.f12\.rbac\.listed\.policy)\.([a-z0-9-]+)\.` +
-	`(?:route\.site\.upstream_rq_|http_local_rate_limit\.rate_)?(completed|total|5xx|time|limited|denied|shadow_denied)$`)
+	`(?:route\.site\.upstream_rq_|http_local_rate_limit\.rate_)?(completed|total|5xx|502|503|504|time|limited|denied|shadow_denied)$`)
 
 func (e envoy) read(ctx context.Context) (reading, error) {
 	r := reading{at: time.Now(), sites: map[string]counters{}}
@@ -100,6 +100,8 @@ func (r *reading) addStats(raw []byte) error {
 			c.total = int64(value)
 		case "5xx":
 			c.errors = int64(value)
+		case "502", "503", "504":
+			c.gateway += int64(value)
 		case "limited":
 			c.refused = int64(value)
 		case "denied", "shadow_denied": // a policy only uses one of them at a time

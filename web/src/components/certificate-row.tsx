@@ -14,19 +14,24 @@ const soon: Record<Certificate["source"], number> = {
   acme: 14, // days; F12 renews long before this, so something is wrong
   import: 30, // an authority needs time
   request: 30,
+  own: 14,
+  self: 30,
 };
 const sources: Record<Certificate["source"], string> = {
   acme: "Ordered by F12",
   import: "Imported",
   request: "Signed request",
+  own: "Own authority",
+  self: "Self-signed",
 };
 
-type Props = { certificate: Certificate; operator: boolean; onRequest: (id: string) => void };
+type Props = { certificate: Certificate; operator: boolean; onRequest: (id: string) => void; onLook: () => void };
 
-export function CertificateRow({ certificate: c, operator, onRequest }: Props) {
+export function CertificateRow({ certificate: c, operator, onRequest, onLook }: Props) {
   const renew = useAction(() => renewByRequest(c.id));
   const retry = useAction(() => call("POST", `certificates/${c.id}/retry`));
   const remove = useAction(() => call("DELETE", `certificates/${c.id}`));
+  const again = useAction(() => call("POST", `certificates/${c.id}/renew`));
   const [deleting, setDeleting] = useState(false);
   return (
     <tr className="align-top">
@@ -36,10 +41,13 @@ export function CertificateRow({ certificate: c, operator, onRequest }: Props) {
             {n}
           </code>
         ))}
-        <Failure error={retry.error ?? remove.error ?? renew.error} />
+        <Failure error={retry.error ?? remove.error ?? renew.error ?? again.error} />
       </td>
       <td className="max-w-sm">
         <Health certificate={c} />
+        {c.status === "ready" && c.sites?.length === 0 && (
+          <p className="mt-1 text-[13px] text-muted">No live site uses it.</p>
+        )}
         {c.requested && c.status === "ready" && <p className="mt-1 text-[13px] text-muted">A renewal is requested.</p>}
         {c.lastError && (
           <p className="mt-1 text-[13px] text-muted">
@@ -50,9 +58,21 @@ export function CertificateRow({ certificate: c, operator, onRequest }: Props) {
       <td>{c.notAfter > 0 ? when(c.notAfter) : <span className="text-muted">Not issued</span>}</td>
       <td>
         {sources[c.source]}
-        {c.source === "acme" && <span className="block text-muted">{kindName(c.keyKind)}</span>}
+        {c.source !== "import" && c.source !== "request" && (
+          <span className="block text-muted">{kindName(c.keyKind)}</span>
+        )}
       </td>
       <td className="whitespace-nowrap">
+        {c.status === "ready" && (
+          <Button className="mr-1" aria-label={`Look into ${c.names[0]}`} onClick={onLook}>
+            View
+          </Button>
+        )}
+        {operator && c.source === "self" && (
+          <Button look="quiet" onClick={() => again.mutate()} disabled={again.isPending}>
+            Renew
+          </Button>
+        )}
         {operator && c.lastError && c.source === "acme" && (
           <Button look="quiet" onClick={() => retry.mutate()} disabled={retry.isPending}>
             Retry now
@@ -63,7 +83,7 @@ export function CertificateRow({ certificate: c, operator, onRequest }: Props) {
             Open request
           </Button>
         )}
-        {operator && !c.requested && c.source !== "acme" && (
+        {operator && !c.requested && (c.source === "import" || c.source === "request") && (
           <Button
             look="quiet"
             disabled={renew.isPending}

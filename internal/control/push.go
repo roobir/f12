@@ -75,7 +75,7 @@ func (c *Controller) compile(ctx context.Context, cfg *model.Config, certs []com
 		return nil, err
 	}
 	return compile.Compile(compile.Input{Config: cfg, SignIn: secrets, Certs: certs, Addresses: addresses,
-		Bind: c.opt.Bind, HTTPPort: c.opt.HTTPPort, HTTPSPort: c.opt.HTTPSPort, HealthPort: c.opt.HealthPort, Blocklist: c.opt.Blocklist, Roots: c.opt.Roots, WAF: c.filter()})
+		Bind: c.opt.Bind, HTTPPort: c.opt.HTTPPort, HTTPSPort: c.opt.HTTPSPort, HealthPort: c.opt.HealthPort, Blocklist: c.opt.Blocklist, Roots: c.opt.Roots, WAF: c.filter(), Requests: c.reports()})
 }
 
 func (c *Controller) pushLocal(ctx context.Context, cfg *model.Config, certs []compile.Certificate, wait time.Duration) error {

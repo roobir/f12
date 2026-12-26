@@ -15,6 +15,14 @@ const kinds = [
   ["identity", "Sign-in provider"],
 ] as const;
 
+/** Other words for a page. */
+const also: Record<string, string> = {
+  "/appearance": "colours colors theme dark light",
+  "/about": "version licence license help documentation",
+  "/syslog": "siem log export splunk forward",
+  "/system": "update password export import",
+};
+
 export function entries(draft: Draft | undefined, view: View | undefined, role: Role | undefined): Entry[] {
   const entry = (label: string, about: string, path: string, more = ""): Entry => ({
     label,
@@ -23,7 +31,7 @@ export function entries(draft: Draft | undefined, view: View | undefined, role: 
     words: `${label} ${about} ${more}`.toLowerCase(),
   });
   const pages = sections(view, role).flatMap((s) =>
-    s.pages.map(([path, label]) => entry(label, s.label === label ? "Page" : s.label, path)),
+    s.pages.map(([path, label]) => entry(label, s.label === label ? "Page" : s.label, path, also[path])),
   );
   if (!draft) return pages;
   const sites = draft.sites.map((s) =>

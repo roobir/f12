@@ -14,6 +14,7 @@ const waiting = {
   lastError: "",
   failures: 0,
   retryAt: 0,
+  sites: [],
 };
 const request = {
   names: ["pay.example.com"],
@@ -25,6 +26,7 @@ const request = {
 test("a request is created, handed over and completed", async () => {
   let created = false;
   const sent = open("/certificates", {
+    "GET authority": { body: { exists: false } },
     "GET acme/account": { body: { configured: false } },
     "GET acme/providers": { body: [] },
     "GET certificates": () => ({ body: created ? [waiting] : null }),
@@ -35,7 +37,8 @@ test("a request is created, handed over and completed", async () => {
     },
     "PUT certificates/c/signed": {},
   });
-  await userEvent.click(await screen.findByRole("button", { name: "Create request (CSR)" }));
+  await userEvent.click(await screen.findByRole("button", { name: "Add certificate" }));
+  await userEvent.click(await screen.findByRole("button", { name: /Your company's authority/ }));
   await userEvent.type(screen.getByLabelText("Names"), "pay.example.com");
   await userEvent.type(screen.getByLabelText("Country"), "ae");
   await userEvent.click(screen.getByRole("button", { name: "Create request" }));
@@ -52,6 +55,7 @@ test("a request is created, handed over and completed", async () => {
 test("a certificate is ordered with the chosen kind of key", async () => {
   const ordered = { ...waiting, names: ["*.example.com"], source: "acme", keyKind: "ecdsa-p384" };
   const sent = open("/certificates?for=app.example.com", {
+    "GET authority": { body: { exists: false } },
     "GET certificates": { body: [ordered] },
     "GET acme/account": { body: { configured: true, account: { provider: "cloudflare", fields: {}, resolvers: [] } } },
     "POST certificates": {},

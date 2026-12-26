@@ -71,3 +71,18 @@ always. The hints beside each finding are only that: look at the examples.
 Every site refuses addresses such as `/open/..%2fadmin` with the answer 400, whatever the filter does. They could get past a
 rule for `/open`, because some apps decode them after F12 has decided. An encoded slash in a name, such as
 `group%2Fproject`, is fine.
+
+## Testing the filter of a site
+
+**Test the filter** on the page of a site sends about 200 requests through its filter: known attacks, and ordinary ones such as
+a search or an upload. It uses the saved level and exceptions, also before you publish them. The app gets none of the requests, and they do not
+count as attacks. It takes a few seconds of one processor. **Attacks > Test the filter** does it for all sites, one after the other.
+
+Look at these first:
+
+- **Your exceptions let more attacks through:** make them smaller, for one page and one field.
+- **Ordinary requests that are stopped:** only matter if people do this with your app.
+- **Another filter level** shows what you gain and what it costs, before you change it.
+
+F12 does not count how often an exception is used. [How well the filter works](filter-test.md) has the result for a new site, and
+what such a test cannot show.

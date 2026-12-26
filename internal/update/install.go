@@ -11,7 +11,9 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"time"
 
+	"github.com/roobir/f12/internal/feed"
 	"github.com/roobir/f12/internal/launcher"
 	"github.com/roobir/f12/internal/release"
 )
@@ -23,8 +25,8 @@ type published struct {
 }
 
 // list returns stable releases, newest first. Entries with other tags are not F12 versions.
-func (u *Updater) list(ctx context.Context) ([]published, error) {
-	entries, err := u.feed.Releases(ctx)
+func (u *Updater) list(ctx context.Context, maxAge time.Duration) ([]published, error) {
+	entries, err := u.feed.Releases(ctx, maxAge)
 	if err != nil {
 		return nil, err
 	}
@@ -40,8 +42,9 @@ func (u *Updater) list(ctx context.Context) ([]published, error) {
 	return out, nil
 }
 
-// Install downloads a version that Check has offered and asks the launcher to switch to it.
-func (u *Updater) Install(ctx context.Context, version string) error {
+// Install downloads a version that Check has offered and asks the launcher to switch to it. Before that it
+// calls prepare, which can still prevent it.
+func (u *Updater) Install(ctx context.Context, version string, prepare func(context.Context) error) error {
 	u.mu.Lock()
 	defer u.mu.Unlock()
 	if u.launcher == nil {
@@ -54,7 +57,7 @@ func (u *Updater) Install(ctx context.Context, version string) error {
 	if status.UpdatesOff != "" {
 		return errors.New(status.UpdatesOff)
 	}
-	offer, err := u.check(ctx)
+	offer, err := u.check(ctx, feed.Hourly)
 	if err != nil {
 		return err
 	}
@@ -63,6 +66,9 @@ func (u *Updater) Install(ctx context.Context, version string) error {
 	}
 	if err := u.download(ctx, offer.candidate); err != nil {
 		return fmt.Errorf("download F12 %s: %w", version, err)
+	}
+	if err := prepare(ctx); err != nil {
+		return err
 	}
 	return u.launcher.Activate(ctx, version)
 }
@@ -77,7 +83,12 @@ func (u *Updater) download(ctx context.Context, c *candidate) error {
 		return err
 	}
 	defer body.Close()
-	path := filepath.Join(u.binDir, launcher.FileName(c.manifest.Version))
+	return save(u.binDir, c, body)
+}
+
+// save checks a binary while it writes it.
+func save(binDir string, c *candidate, body io.Reader) error {
+	path := filepath.Join(binDir, launcher.FileName(c.manifest.Version))
 	h := sha256.New()
 	limited := io.LimitReader(body, c.artifact.Size+1) // one more byte reveals a file that is too long
 	if err := writeFile(path, 0o500, io.TeeReader(limited, h)); err != nil {

@@ -9,30 +9,28 @@ import (
 	"log/slog"
 	"path/filepath"
 	"sync/atomic"
-	"time"
 
 	"golang.org/x/sync/errgroup"
 
 	"github.com/roobir/f12/internal/acme"
 	"github.com/roobir/f12/internal/admintls"
 	"github.com/roobir/f12/internal/api"
+	"github.com/roobir/f12/internal/authority"
 	"github.com/roobir/f12/internal/blocklist"
 	"github.com/roobir/f12/internal/control"
-	"github.com/roobir/f12/internal/engine"
 	"github.com/roobir/f12/internal/feed"
 	"github.com/roobir/f12/internal/hosts"
 	"github.com/roobir/f12/internal/launcher"
 	"github.com/roobir/f12/internal/live"
 	"github.com/roobir/f12/internal/machine"
+	"github.com/roobir/f12/internal/model"
 	"github.com/roobir/f12/internal/release"
 	"github.com/roobir/f12/internal/roots"
+	"github.com/roobir/f12/internal/served"
 	"github.com/roobir/f12/internal/store"
+	"github.com/roobir/f12/internal/syslog"
 	"github.com/roobir/f12/internal/watch"
 	"github.com/roobir/f12/internal/xds"
-)
-
-const (
-	resolveEvery = 10 * time.Second // how soon a recreated container is found
 )
 
 // Serve runs F12 until ctx ends or a part of it fails.
@@ -101,10 +99,16 @@ func (c Config) start(ctx context.Context, g *errgroup.Group, st *store.Store) e
 	if err != nil {
 		return err
 	}
+	siem, err := syslog.New(ctx, st)
+	if err != nil {
+		return err
+	}
+	fleet.Requests = siem.Remote
 	x, local := xds.New(), c.Mode != ModeControl
 	ctl := control.New(st, x, fleet, control.Options{Local: local, Bind: c.Bind, HTTPPort: c.HTTPPort, HTTPSPort: c.HTTPSPort, HealthPort: c.HealthPort,
-		Blocklist: blocklist.File(c.RunDir), Roots: roots.File(c.RunDir), WAF: filter})
+		Blocklist: blocklist.File(c.RunDir), Roots: roots.File(c.RunDir), WAF: filter, Requests: siem.WantsRequests()})
 	firewall.Control = ctl
+	siem.Config = func() *model.Config { active, _ := ctl.Active(); return active.Config }
 	reputation, err := c.reputation(ctx, g, ctl, fleet)
 	if err != nil {
 		return err
@@ -113,25 +117,22 @@ func (c Config) start(ctx context.Context, g *errgroup.Group, st *store.Store) e
 		return fmt.Errorf("load the configuration: %w", err)
 	}
 	if local {
-		if err := serveXDS(ctx, g, x, filepath.Join(c.RunDir, engine.XDSSocket)); err != nil {
+		if err := c.carry(ctx, g, part{x, ctl, fleet, st, siem}); err != nil {
 			return err
 		}
-		g.Go(func() error { ctl.WatchNames(ctx, resolveEvery); return nil })
-		g.Go(func() error { return c.followStandby(ctx, fleet) })
-		found := c.listenAttacks(ctx, g)
-		g.Go(func() error { found.Run(ctx, st.AddLocalAttacks); return nil })
 	}
-	manager, hub := acme.NewManager(st, ctl.Refresh), live.New(c.samples(fleet))
+	manager, own, hub := acme.NewManager(st, ctl.Refresh), authority.NewService(st, ctl.Refresh), live.New(c.samples(fleet, ctl))
 	if err := c.serveHosts(ctx, g, fleet, ctl, hub); err != nil {
 		return err
 	}
 	meter := machine.New(c.DataDir)
-	watcher := &watch.Service{Store: st, Control: ctl, Hosts: fleet, Live: hub, Machine: meter, CrowdSec: reputation, Local: local}
+	watcher := &watch.Service{Store: st, Control: ctl, Hosts: fleet, Live: hub, Machine: meter, CrowdSec: reputation, Syslog: siem, Local: local}
 	if err := watcher.Start(ctx); err != nil {
 		return err
 	}
-	handler, err := c.handler(ctx, &api.Server{Watch: watcher, Store: st, Control: ctl, ACME: manager, Live: hub, Hosts: fleet, Rules: firewall, CrowdSec: reputation,
-		Machine: c.machine(), Envoy: c.Envoy, RunDir: c.RunDir}, releases)
+	server := &api.Server{Watch: watcher, Store: st, Control: ctl, ACME: manager, Own: own, HTTPS: served.Address(c.Bind, c.HTTPSPort), Live: hub, Hosts: fleet, Rules: firewall, CrowdSec: reputation, Syslog: siem,
+		Machine: c.machine(), Envoy: c.Envoy, RunDir: c.RunDir}
+	handler, err := c.handler(ctx, server, releases)
 	if err != nil {
 		return err
 	}
@@ -139,12 +140,9 @@ func (c Config) start(ctx context.Context, g *errgroup.Group, st *store.Store) e
 	if err != nil {
 		return err
 	}
-	g.Go(func() error { manager.Run(ctx); return nil })
-	g.Go(func() error { firewall.Run(ctx); return nil })
-	g.Go(func() error { reputation.Run(ctx); return nil })
-	g.Go(func() error { hub.Run(ctx); return nil })
-	g.Go(func() error { meter.Run(ctx); return nil })
-	g.Go(func() error { watcher.Run(ctx); return nil })
+	for _, run := range []func(context.Context){manager.Run, own.Run, firewall.Run, reputation.Run, hub.Run, meter.Run, watcher.Run, siem.Run, c.tellNews(server)} {
+		g.Go(func() error { run(ctx); return nil })
+	}
 	serveHTTP(ctx, g, admintls.New(admin, ctl.AdminCertificate), handler)
 	return nil
 }

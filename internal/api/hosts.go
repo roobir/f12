@@ -3,13 +3,17 @@ package api
 // The other hosts: how they are doing, letting new ones join and removing them.
 
 import (
+	"context"
+	"errors"
 	"net/http"
+	"strings"
 
 	"github.com/roobir/f12/internal/auth"
 	"github.com/roobir/f12/internal/hosts"
 	"github.com/roobir/f12/internal/model"
 	"github.com/roobir/f12/internal/release"
 	"github.com/roobir/f12/internal/store"
+	"github.com/roobir/f12/internal/watch"
 )
 
 func (s *Server) hostRoutes(mux *http.ServeMux) {
@@ -19,7 +23,8 @@ func (s *Server) hostRoutes(mux *http.ServeMux) {
 		name, err := s.Hosts.Remove(r.Context(), r.PathValue("id"))
 		return name, nil, err
 	})
-	s.change(mux, "PUT /api/v1/hosts/{id}/standby", auth.RoleOperator, "changed standby", s.setStandby)
+	s.change(mux, "POST /api/v1/hosts/update", auth.RoleAdmin, "updated hosts", s.updateHosts)
+	s.change(mux, "PUT /api/v1/hosts/{id}/standby", auth.RoleOperator, "changed who is in service", s.setStandby)
 }
 
 // hostList also names those that were invited but have not joined yet.
@@ -53,7 +58,24 @@ func (s *Server) carriers(r *http.Request) ([]hosts.View, error) {
 	if err != nil || !s.LocalEngine {
 		return others, err
 	}
-	return append([]hosts.View{s.thisHost(r)}, others...), nil
+	all := append([]hosts.View{s.thisHost(r)}, others...)
+	return all, s.activeSince(r.Context(), all)
+}
+
+// activeSince looks up in the event log when a host took over the shared address.
+func (s *Server) activeSince(ctx context.Context, all []hosts.View) error {
+	last, err := s.Store.LastNews(ctx, watch.HostActive, watch.HostHolds)
+	if errors.Is(err, store.ErrNotFound) {
+		return nil
+	} else if err != nil {
+		return err
+	}
+	for i := range all {
+		if h := &all[i]; h.Shared != nil && h.Shared.Here && h.ID == last.Object && last.Code == watch.HostActive {
+			h.ActiveSince = last.Started
+		}
+	}
+	return nil
 }
 
 func (s *Server) thisHost(r *http.Request) hosts.View {
@@ -64,6 +86,22 @@ func (s *Server) thisHost(r *http.Request) hosts.View {
 		v.State = hosts.Rejected
 	}
 	return v
+}
+
+// updateHosts gives hosts the version of this one. The answer comes at once; the list of hosts says how it goes.
+func (s *Server) updateHosts(r *http.Request) (string, any, error) {
+	var in struct{ IDs []string }
+	if err := decode(r, &in); err != nil {
+		return "", nil, err
+	}
+	if s.Launcher != nil {
+		if l, err := s.Launcher.Status(r.Context()); err != nil {
+			return "", nil, err
+		} else if l.OnTrial {
+			return "", nil, httpError{http.StatusConflict, "this version is still on trial here; wait until it has passed"}
+		}
+	}
+	return strings.Join(in.IDs, ", ") + " to " + release.Current, nil, s.Hosts.UpdateHosts(in.IDs)
 }
 
 type joinCode struct {
@@ -95,7 +133,7 @@ func (s *Server) setStandby(r *http.Request) (string, any, error) {
 		name = "this host"
 	}
 	if in.On {
-		return name + " is on standby", nil, err
+		return name + " is out of service", nil, err
 	}
 	return name + " is back in service", nil, err
 }

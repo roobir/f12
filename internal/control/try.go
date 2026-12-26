@@ -28,6 +28,19 @@ func (c *Controller) UseRules(ctx context.Context, rules waf.Installation, save 
 	return c.tryWith(ctx, active.Config, watchFor(active.Config), save, func() { c.setFilter(before) })
 }
 
+// UseRequests makes every host report the requests of visitors, or stop that. save records the change.
+func (c *Controller) UseRequests(ctx context.Context, on bool, save func(context.Context) error) error {
+	c.changing.Lock()
+	defer c.changing.Unlock()
+	before := c.reports()
+	if before == on {
+		return save(ctx)
+	}
+	active, _ := c.Active()
+	c.setReports(on)
+	return c.tryWith(ctx, active.Config, watchFor(active.Config), save, func() { c.setReports(before) })
+}
+
 // watchFor is how long the first host of a group carries traffic with new settings before the
 // others get them.
 func watchFor(cfg *model.Config) time.Duration {

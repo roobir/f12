@@ -30,11 +30,31 @@ test.each([
   ["one server left", live(true, "failed", "healthy"), true, false],
   ["all servers failed", live(true, "failed", "failed"), false, true],
   ["no proxy runs", live(false), false, true],
+  ["one server is not checked", live(true, "failed", "unchecked"), false, false],
   ["not published yet", live(true), false, false],
   ["no connection to F12", null, false, false],
 ])("%s", (_, sample, up, down) => {
   expect(isUp(site, draft, sample)).toBe(up);
   expect(isDown(site, draft, sample)).toBe(down);
+});
+
+test("a site whose visitors only get errors is down, whatever its servers say", () => {
+  for (const state of ["healthy", "unchecked"] as const) {
+    const traffic = {
+      perSecond: 0,
+      errorsPerSecond: 0,
+      refusedPerSecond: 0,
+      listedPerSecond: 0,
+      millis: 0,
+      failing: true,
+    };
+    const sample = { ...live(true, state), sites: { s: traffic } };
+    expect(conditionOf(site, draft, sample)).toBe("down");
+  }
+});
+
+test("a server that nobody checks is not called healthy", () => {
+  expect(conditionOf(site, draft, live(true, "unchecked"))).toBe("unchecked");
 });
 
 test("a site that is off or in maintenance is not down", () => {

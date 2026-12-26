@@ -25,14 +25,14 @@ test("lengths of time", () => {
 
 test("filters and links", () => {
   const all = [event(), event({ id: 2, endedAt: 5 }), event({ id: 3, code: "SERVER_DOWN", severity: "warning" })];
-  const ids = (part: object) => findEvents(all, { words: "", open: false, severity: "", ...part }).map((e) => e.id);
+  const ids = (part: object) => findEvents(all, { words: "", open: false, ...part }).map((e) => e.id);
   expect(ids({})).toEqual([1, 2, 3]);
   expect(ids({ open: true })).toEqual([1, 3]);
   expect(ids({ words: "SHOP server_down" })).toEqual([3]);
-  expect(ids({ severity: "critical", open: true })).toEqual([1]);
   expect(pageOf(event())).toBe("/sites/s");
   expect(pageOf(event({ kind: "pools", object: "p 192.0.2.1:80" }))).toBe("/pools/p");
-  expect(pageOf(event({ kind: "settings" }))).toBeUndefined();
+  expect(pageOf(event({ kind: "settings" }))).toBe("/history");
+  expect(pageOf(event({ kind: "scripts" }))).toBeUndefined();
 });
 
 test("an export has one object per line", () => {

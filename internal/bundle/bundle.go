@@ -44,6 +44,8 @@ type Bundle struct {
 	// ClientSecrets are for the sign-in of visitors.
 	ClientSecrets []store.ClientSecret `json:"clientSecrets,omitempty"`
 	ACME          *acme.Portable       `json:"acme,omitempty"`
+	// Authority is F12's own one for sites, with its key. An F12 before 0.1.2 refuses a file with it.
+	Authority string `json:"authority,omitempty"`
 }
 
 // Certificate comes with its key. Both are empty if it has not been issued yet.

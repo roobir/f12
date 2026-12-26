@@ -21,7 +21,7 @@ export function AttackSummary({ sites }: { sites: Stored<"sites">[] }) {
   return (
     <Card title="Attacks per site" action={<span className="text-muted">Last 24 hours</span>}>
       {data && all.length === 0 && <p className="text-muted">No attacks in the last 24 hours.</p>}
-      <ul className="grid gap-3.5">
+      <ul className="grid grid-cols-[minmax(0,1fr)] gap-x-10 gap-y-3.5 @3xl:grid-cols-2">
         {all.map((c) => (
           <li key={c.site} className="grid grid-cols-[1fr_auto] gap-x-3 gap-y-1.5">
             <Link href={`/sites/${c.site}`} className="truncate font-medium hover:underline">
