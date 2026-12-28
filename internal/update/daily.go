@@ -17,11 +17,7 @@ const (
 )
 
 // Latest returns what the last look found, or nil if there was none yet.
-func (u *Updater) Latest() *Offer {
-	u.mu.Lock()
-	defer u.mu.Unlock()
-	return u.offer
-}
+func (u *Updater) Latest() *Offer { return u.offer.Load() }
 
 // Daily looks once a day while on says yes, and tells found about the result.
 func (u *Updater) Daily(ctx context.Context, on func(context.Context) bool, found func(context.Context, *Offer)) {

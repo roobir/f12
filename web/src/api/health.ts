@@ -11,6 +11,8 @@ export type FlowEvent = {
   message: string;
   startedAt: number;
   endedAt: number; // 0: goes on
+  /** The last look did not find it any more; F12 waits a little before it calls it over. */
+  fading?: boolean;
 };
 export type Health = {
   /** Missing where the machine does not tell. */

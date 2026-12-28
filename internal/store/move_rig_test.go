@@ -54,6 +54,7 @@ func filled(t *testing.T) string {
 		_, err = s.Commit(ctx, c, "anna", "change")
 		must(err)
 	}
-	must(s.AddAttacks(ctx, "", []attack.Event{{At: time.Now().UnixMilli(), Site: "s", Request: "q", Path: "/\x00"}, {At: time.Now().UnixMilli(), Site: "s", Request: "q2", Trial: "2"}}), s.Close())
+	must(s.AddAttacks(ctx, "", []attack.Event{{At: time.Now().UnixMilli(), Site: "s", Request: "q", Path: "/\x00"}, {At: time.Now().UnixMilli(), Site: "s", Request: "q2", Trial: "2"}}),
+		s.AddListed(ctx, []Listed{{Site: "s", Client: "192.0.2.1", Blocked: 1, Last: time.Now().UnixMilli(), Requests: []ListedRequest{{Path: "/\x00"}}}}), s.Close())
 	return dir
 }

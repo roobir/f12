@@ -8,6 +8,7 @@ that take turns, the one in charge sends and goes on where the other one stopped
 |---|---|---|---|
 | Problems and news of the [event log](operation.md) | `event` | the code, such as `SITE_DOWN` | yes |
 | Requests that the attack filter blocked or reported | `attack` | `ATTACK_BLOCKED`, `ATTACK_REPORTED` | yes |
+| Requests of addresses that CrowdSec lists, with the attacks | `request` | `REQUEST` | yes |
 | Who signed in and changed something | `audit` | `AUDIT` | yes |
 | Every request to a site | `request` | `REQUEST` | no |
 
@@ -38,7 +39,9 @@ messages end with a new line.
 | `event` | `code`, `state` (`started`, `over`, `news`), `level`, `group`, `object`, `event_id` |
 | `attack` | `result`, `ip`, `site`, `hostname`, `method`, `path`, `score`, `rules`, `support_id`, `node`, and `matches` if you turn it on |
 | `audit` | `user`, `ip`, `action`, `target` |
-| `request` | `ip`, `site`, `hostname`, `method`, `path`, `status`, `bytes`, `millis`, `user_agent`, `reason`, `support_id`, `node` |
+| `request` | `ip`, `site`, `hostname`, `method`, `path`, `status`, `bytes`, `millis`, `user_agent`, `reason`, `crowdsec` (`blocked`, `watched`), `support_id`, `node` |
+
+Without the export of every request, F12 sends one message a second at most for each listed address and hostname.
 
 `node` is the host that saw it; it is missing for the control host itself. Empty fields are left out of RFC 5424 and JSON.
 

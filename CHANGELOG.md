@@ -5,6 +5,40 @@ the versions follow [SemVer](https://semver.org).
 
 ## [Unreleased]
 
+## [0.1.4] - 2026-12-28
+
+**Health checks that explain themselves, a filter that knows Nextcloud and Git, and whom CrowdSec kept out.** Install it from
+**System > Check for updates**. Sites keep working. If CrowdSec is on, connections that stay open, such as WebSockets and long downloads,
+are cut once shortly after the update. The page can show an error (503) one last time while F12 restarts; load it again after a
+moment. Update the other hosts too, under **System > Versions of the hosts**: older ones do not report whom CrowdSec kept out.
+
+### Added
+- When a health check fails, F12 says why: "it answered 400 instead of 200-399", "no connection" or "no answer within 3 s", and with
+  several hosts which of them cannot reach the server
+- **Try it now** at a health monitor asks the servers of a pool once, before anything is saved or published. New monitors can start
+  from a template, such as Nextcloud
+- **Who CrowdSec kept out:** the CrowdSec page lists each address with its site, the number of requests and why it is listed, also while F12
+  is only watching. Open a line for the last requests, let an address in with one click, or ask whether an address is listed. Support IDs
+  with `L-` lead there, the dashboard and each site show the number, and the syslog export names CrowdSec
+- **App** in the attack filter of a site: Nextcloud or WebDAV, or Git. It allows synchronising, push and pull, which look like attacks.
+  The files and the code that they carry are not searched, everything else still is
+
+### Changed
+- An HTTP monitor without a Host header asks for the name of the site that uses the pool, after its host rewrite. It asked for F12's
+  internal name of the pool, which apps such as Nextcloud refuse. **Look at your monitors after the update** if an app expects no
+  name of its own; a name that you entered stays as it is. HTTPS servers get the same name for the certificate
+
+### Fixed
+- A repaired site stayed red for up to ten minutes if nobody visited it. Now it is green as soon as its servers are back, or when
+  its settings changed. An error that is just over says so
+- While F12 downloaded a new version or asked for one, the pages of the interface waited for that to finish
+- With the long list of CrowdSec, every host sorted all of it again every ten seconds. Now it does so when the list changes
+- Load balancers that ask for `/health` on port 8183 with HTTP/1.0, as HAProxy does by default, got an error and took every host for
+  dead
+- After **Install**, the System page says so if the new version was undone, instead of waiting for it
+- After **Install** on the System page, the page could say "F12 gave an unexpected answer (503)" and offer the same version again,
+  although the update worked. This helps from the update after this one, since the page of the old version is the one that shows
+
 ## [0.1.3] - 2026-12-26
 
 **Certificates with a chain can be viewed and imported again.** In 0.1.2, the window stayed empty. Install it from

@@ -14,6 +14,7 @@ import (
 	"net/netip"
 	"strings"
 	"time"
+	"unique"
 
 	"github.com/roobir/f12/internal/release"
 )
@@ -36,6 +37,8 @@ type decision struct {
 	Scope    string `json:"scope"`
 	Type     string `json:"type"`
 	Value    string `json:"value"`
+	Origin   string `json:"origin"`
+	Scenario string `json:"scenario"`
 }
 
 type news struct {
@@ -47,6 +50,7 @@ type news struct {
 type entry struct {
 	network netip.Prefix
 	until   int64
+	why     unique.Handle[Reason]
 }
 
 // Check finds out whether the server accepts the key. It does not disturb the stream of decisions,

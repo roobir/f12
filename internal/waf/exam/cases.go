@@ -23,21 +23,28 @@ type Case struct {
 	Path    string            `json:"path"`
 	Headers map[string]string `json:"headers,omitempty"`
 	Body    string            `json:"body,omitempty"`
+	// App is the kind of app that gets such requests, as in model.SiteWAF. Empty is every app.
+	App string `json:"app,omitempty"`
 }
 
 // Attack reports whether the filter should stop it.
 func (c Case) Attack() bool { return slices.Contains(Attacks, c.Kind) }
 
-// own.json was written for F12. crs.json has one test for each rule of level 1 of the Core Rule Set,
+// own.json and apps.json were written for F12. crs.json has one test for each rule of level 1 of the Core Rule Set,
 // chosen by TestChoose; see there for its licence.
 //
-//go:embed own.json crs.json
+//go:embed own.json apps.json crs.json
 var files embed.FS
+
+// CasesFor returns the requests for a kind of app, attacks first.
+func CasesFor(app string) []Case {
+	return slices.DeleteFunc(slices.Clone(Cases()), func(c Case) bool { return c.App != "" && c.App != app })
+}
 
 // Cases returns every request, attacks first.
 var Cases = sync.OnceValue(func() []Case {
 	var out []Case
-	for _, name := range []string{"own.json", "crs.json"} {
+	for _, name := range []string{"own.json", "apps.json", "crs.json"} {
 		var part []Case
 		raw, err := files.ReadFile(name)
 		if err == nil {

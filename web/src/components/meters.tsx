@@ -1,6 +1,7 @@
 // The figures on the dashboard. Each leads to the page that explains it.
 import { Link } from "wouter";
 import { total } from "@/api/history";
+import { useListedCounts } from "@/api/listed";
 import { useLive } from "@/api/live";
 import { type Draft, useAttackCounts, useCertificates } from "@/api/queries";
 import { pathOf } from "@/lib/site-view";
@@ -16,6 +17,9 @@ export function Meters({ draft }: { draft: Draft }) {
   const now = live && total(live);
   const counts = useAttackCounts().data;
   const blocked = counts?.reduce((sum, c) => sum + c.blocked, 0);
+  const listed = useListedCounts().data;
+  const stopped = listed?.sites.reduce((sum, c) => sum + c.blocked, 0) ?? 0;
+  const watched = listed?.sites.reduce((sum, c) => sum + c.watched, 0) ?? 0;
   const serving = draft.sites.filter((s) => s.body.enabled && !s.body.maintenance);
   const members = new Map(serving.flatMap((s) => pathOf(s.body, draft, live).members.map((m) => [m.name, m.state])));
   const checked = [...members.values()].filter((state) => state !== "unchecked");
@@ -23,7 +27,10 @@ export function Meters({ draft }: { draft: Draft }) {
   const broken = checked.includes("failed");
   const answer = checked.length > 0 ? `${healthy} of ${checked.length}` : "Not checked";
   return (
-    <section aria-label="Figures" className="frame grid grid-cols-2 overflow-hidden @2xl:grid-cols-3 @4xl:grid-cols-6">
+    <section
+      aria-label="Figures"
+      className="frame grid grid-cols-2 overflow-hidden @2xl:grid-cols-3 @4xl:grid-flow-col @4xl:auto-cols-fr @4xl:grid-cols-none"
+    >
       <Meter to="/sites" name="Requests/s" value={now ? short(now.requests) : "-"} />
       <Meter
         to="/sites"
@@ -33,7 +40,14 @@ export function Meters({ draft }: { draft: Draft }) {
       />
       <Meter to="/sites" name="Response" value={now && now.requests > 0 ? `${Math.round(now.millis)} ms` : "-"} />
       <Meter to="/pools" name="Servers that answer" value={live ? answer : "-"} tone={broken ? "bad" : "plain"} />
-      <Meter to="/attacks" name="Blocked, 24 hours" value={blocked === undefined ? "-" : short(blocked)} />
+      <Meter to="/attacks" name="Attacks blocked, 24 h" value={blocked === undefined ? "-" : short(blocked)} />
+      {listed && listed.sites.length > 0 && (
+        <Meter
+          to="/crowdsec#visitors"
+          name={stopped > 0 ? "Blocked by CrowdSec, 24 h" : "Listed by CrowdSec, 24 h"}
+          value={short(stopped || watched)}
+        />
+      )}
       <NextExpiry />
     </section>
   );
@@ -53,7 +67,7 @@ type MeterProps = { to: string; name: string; value: string; tone?: Tone };
 const Meter = ({ to, name, value, tone = "plain" }: MeterProps) => (
   <Link
     href={to}
-    className="-mt-px -ml-px border-t border-l px-5 py-3.5 transition-colors hover:bg-panel/70 focus-visible:-outline-offset-2"
+    className="-mt-px -ml-px flex flex-col justify-between border-t border-l px-5 py-3.5 transition-colors hover:bg-panel/70 focus-visible:-outline-offset-2"
   >
     <span className="label block">{name}</span>
     <span className={cn("text-xl font-semibold whitespace-nowrap", tones[tone])}>{value}</span>

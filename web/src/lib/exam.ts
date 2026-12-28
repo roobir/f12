@@ -15,6 +15,7 @@ const ordinary: Record<string, string> = {
   upload: "Uploads",
   app: "Apps and APIs",
   git: "Git",
+  webdav: "Nextcloud and WebDAV",
 };
 
 export const isAttack = (a: ExamAnswer): boolean => a.kind in attacks;

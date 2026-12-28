@@ -27,8 +27,8 @@ func (s Site) HostGroups() []string {
 // ServedBy reports whether hosts of a group serve the site.
 func (s Site) ServedBy(group string) bool { return slices.Contains(s.HostGroups(), group) }
 
-// pools lists every pool a site can send requests to.
-func (s Site) pools() []string {
+// Pools lists every pool a site can send requests to. Some may be empty.
+func (s Site) Pools() []string {
 	out := []string{s.PoolID}
 	for _, r := range s.Rules {
 		out = append(out, r.PoolID, r.CanaryPoolID)
@@ -49,7 +49,7 @@ func (c *Config) For(group string) *Config {
 		if served && s.SignIn != nil {
 			wanted[s.SignIn.ProviderID] = true
 		}
-		for _, id := range slices.Concat(s.pools(), s.ScriptIDs, []string{s.RewriteID, s.TLSID, s.WAF.ProfileID}) {
+		for _, id := range slices.Concat(s.Pools(), s.ScriptIDs, []string{s.RewriteID, s.TLSID, s.WAF.ProfileID}) {
 			used[id] = true
 			wanted[id] = wanted[id] || served
 		}

@@ -5,6 +5,8 @@ package crowdsec
 import (
 	"log/slog"
 	"time"
+
+	"github.com/roobir/f12/internal/blocklist"
 )
 
 // alertAfter leaves out short breaks, such as an update of CrowdSec.
@@ -43,7 +45,7 @@ func (s *Service) set(change func(*Status)) {
 }
 
 func (s *Service) note(err error) {
-	addresses := len(s.list().Ranges(time.Now()))
+	addresses := len(s.sorted.Ranges(time.Now()))
 	s.set(func(st *Status) {
 		if err != nil && st.Problem == "" {
 			s.failed = time.Now()
@@ -63,4 +65,16 @@ func (s *Service) note(err error) {
 			st.LastNews = time.Now().Unix()
 		}
 	})
+}
+
+// turnOff forgets everything, once.
+func (s *Service) turnOff() {
+	if s.off {
+		return
+	}
+	s.off, s.current, s.sorted = true, nil, nil
+	clear(s.entries)
+	s.remember()
+	s.publish(blocklist.List{})
+	s.set(func(st *Status) { *st, s.empty = Status{}, time.Time{} })
 }

@@ -62,6 +62,7 @@ test("a support ID leads to its event, or says what kept the visitor out", async
   open(`/attacks?id=${id}`, {
     "GET draft": { body: stored({ mode: "block" }) },
     [`GET attacks?request=${id}`]: { body: [{ ...event, request: id }] },
+    [`GET crowdsec/request/${id}`]: { body: [] },
   });
   expect(await screen.findByText(id)).toBeTruthy();
   const box = screen.getByRole("searchbox", { name: "Support ID" });

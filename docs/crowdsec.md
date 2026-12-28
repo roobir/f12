@@ -11,6 +11,20 @@ list and answers those addresses with "access denied" on every site, before anyt
    **Test connection**.
 4. Start with **Watching** to see how many requests would be blocked, then change to **Blocking**. Publish each time.
 
+## Who was kept out, and why
+
+**Who CrowdSec kept out**, on the same page, has a line for each address and site: how many requests, when, and why the address is
+listed. Open it for the last requests with their support IDs, and to see whether the address itself is listed or a whole network.
+
+- **On Watching**, the same list shows who would have been blocked. If nobody you know is in it, it is safe to change to Blocking.
+- **Never block this address** adds it to **Never block**. That counts for all sites, and works after you publish.
+- **Is this address listed?** also answers for an address that never came.
+- A visitor who passes on a support ID with `L-` was kept out here. Enter the ID in the search at the top. F12 keeps the last five
+  requests of an address to a site in each hour, and counts the others.
+- F12 keeps the list for 30 days and at most 20,000 lines, apart from the attacks. Auditors and above can read it, because addresses of
+  visitors are personal data in many countries. The path is stored without what follows its question mark.
+- A host with an older version of F12 blocks as well, but does not report whom.
+
 Good to know:
 
 - **The first list** can take a few hours after CrowdSec is installed, as its shared list comes later. F12 writes an event if there is

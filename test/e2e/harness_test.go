@@ -116,7 +116,7 @@ func (r *rig) controlUp() {
 		r.t.Fatal(err)
 	}
 	r.ctl = control.New(r.store, x, r.fleet, control.Options{Local: r.hosts == 0, Bind: "127.0.0.1", HTTPPort: r.http, HTTPSPort: r.https,
-		Blocklist: blocklist.File(r.dir), Roots: r.trusted(), WAF: r.openRules()})
+		Blocklist: blocklist.File(r.dir), Roots: r.trusted(), HealthLog: engine.HealthLog(r.dir), WAF: r.openRules()})
 	r.rules.Control = r.ctl
 	r.put("settings", store.SettingsID, model.Settings{TrustedProxies: []string{}, PublicHTTPSPort: r.https, HTTP3: true})
 	if err := r.ctl.Restore(context.Background()); err != nil {

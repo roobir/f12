@@ -94,6 +94,7 @@ func Directives(s model.Site, p model.WAFProfile, f Filter) string {
 	} else if p.RejectLarger {
 		limit = "Reject"
 	}
+	allowedMethods, allowedTypes, variables, rules := appSetup(s.WAF.App)
 	lines := []string{base,
 		"SecAuditLog " + attack.Target(f.Socket, s.ID, trial),
 		"SecRuleEngine " + engine,
@@ -101,8 +102,9 @@ func Directives(s model.Site, p model.WAFProfile, f Filter) string {
 		fmt.Sprintf("SecRequestBodyInMemoryLimit %d", p.BodyKB<<10),
 		"SecRequestBodyLimitAction " + limit,
 		fmt.Sprintf(`SecAction "id:100000,phase:1,noauditlog,t:none,setvar:tx.crs_setup_version=4000,setvar:tx.crs_xml_attr_inspect=1,setvar:tx.blocking_paranoia_level=%d,`+
-			`setvar:tx.inbound_anomaly_score_threshold=%d,setvar:'tx.allowed_methods=%s',setvar:'tx.allowed_request_content_type=%s'"`,
-			p.Paranoia, p.Threshold, methods, contentTypes)}
+			`setvar:tx.inbound_anomaly_score_threshold=%d,setvar:'tx.allowed_methods=%s',setvar:'tx.allowed_request_content_type=%s'%s"`,
+			p.Paranoia, p.Threshold, allowedMethods, allowedTypes, variables)}
+	lines = append(lines, rules...)
 	for i, e := range s.WAF.Exclusions {
 		lines = append(lines, exclude(100001+i, e))
 	}

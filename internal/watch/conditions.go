@@ -85,7 +85,7 @@ func (v view) traffic(add func(Condition)) {
 		for _, m := range v.sample.Pools[p.ID] {
 			if m.State == live.Failed {
 				add(Condition{Code: ServerDown, Severity: Warning, Kind: "pools", Object: p.ID + " " + m.Address, Name: p.Name,
-					Message: fmt.Sprintf("Server %s in pool %s does not answer its health check.", m.Address, p.Name)})
+					Message: fmt.Sprintf("Server %s in pool %s fails its health check%s.", m.Address, p.Name, because(m))})
 			}
 		}
 	}
@@ -98,7 +98,7 @@ func (v view) traffic(add func(Condition)) {
 		down := Condition{Code: SiteDown, Severity: Critical, Kind: "sites", Object: s.ID, Name: s.Name}
 		switch {
 		case len(members) > 0 && !slices.ContainsFunc(members, func(m live.Member) bool { return m.State != live.Failed && m.State != live.Offline }):
-			down.Message = s.Name + " has no server that answers."
+			down.Message = s.Name + " has no server that answers" + firstReason(members) + "."
 			add(down)
 		case traffic.Failing:
 			down.Message = s.Name + " does not answer: the last requests all failed with 502, 503 or 504."

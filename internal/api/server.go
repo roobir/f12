@@ -81,6 +81,8 @@ func (s *Server) Handler() http.Handler {
 	s.healthRoutes(mux)
 	s.scriptRoutes(mux)
 	s.crowdSecRoutes(mux)
+	s.listedRoutes(mux)
+	s.checkRoutes(mux)
 	s.syslogRoutes(mux)
 	mux.HandleFunc("/api/", func(w http.ResponseWriter, _ *http.Request) {
 		fail(w, httpError{http.StatusNotFound, "no such endpoint"})

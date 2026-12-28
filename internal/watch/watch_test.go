@@ -56,6 +56,9 @@ func TestStartsAndEndsOnce(t *testing.T) {
 		t.Errorf("no news about a site is not good news: %+v", now)
 	}
 	round()
+	if now := tr.current(); len(now) != 1 || !now[0].Fading {
+		t.Errorf("gone for one look: %+v", now)
+	}
 	round()
 	if len(tr.current()) != 0 || log.ended != 2 {
 		t.Errorf("%+v", log)

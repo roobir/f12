@@ -44,8 +44,12 @@ func (o outcomes) update(r reading) {
 	}
 }
 
-func (o outcomes) failing(id string, now time.Time) bool {
-	return o[id].failures >= enoughFailures && now.Sub(o[id].at) < forgetAfter
+// failing returns when the last request failed, if the site only gives errors.
+func (o outcomes) failing(id string, now time.Time) (at int64, failing bool) {
+	if o[id].failures < enoughFailures || now.Sub(o[id].at) >= forgetAfter {
+		return 0, false
+	}
+	return o[id].at.UnixMilli(), true
 }
 
 // MarkUnchecked corrects what Envoy says about members of pools without a health check: it calls them healthy.

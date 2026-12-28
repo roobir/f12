@@ -133,6 +133,10 @@ export type LiveMember = {
   address: string;
   state: "healthy" | "unchecked" | "draining" | "offline" | "failed";
   active: number;
+  /** Why its health check fails, as the end of a sentence, if that is known. */
+  problem?: string;
+  /** The hosts that cannot use it, if others can. An empty name is the control host. */
+  failedOn?: string[];
 };
 export type LiveSite = {
   /** The last requests all ended with 502, 503 or 504. */

@@ -42,7 +42,7 @@ func openEvents(ctx context.Context, dir string) (*sql.DB, error) {
 	if err != nil {
 		return nil, err
 	}
-	for _, schema := range []string{eventsSchema, trialsSchema} {
+	for _, schema := range []string{eventsSchema, trialsSchema, listedSchema, listedIndex} {
 		if _, err := db.ExecContext(ctx, schema); err != nil {
 			return nil, errors.Join(err, db.Close())
 		}

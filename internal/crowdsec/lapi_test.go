@@ -56,7 +56,7 @@ func follow(l *lapi) *follower {
 	f := &follower{server: &Server{URL: l.URL + "/", Key: "key"}}
 	f.Service = New(func(context.Context) (*Server, error) { return f.server, nil }, func(b blocklist.List) {
 		text := []string{}
-		for _, p := range b.Ranges(time.Now()) {
+		for _, p := range b.Sorted().Ranges(time.Now()) {
 			text = append(text, p.String())
 		}
 		f.got = append(f.got, strings.Join(text, " "))

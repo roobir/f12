@@ -224,3 +224,21 @@ func TestTakingAVersionFromAnotherHost(t *testing.T) {
 		t.Error("a path as a version")
 	}
 }
+
+func TestALookOrDownloadDoesNotHoldUpTheStatus(t *testing.T) {
+	arrived, goOn := make(chan struct{}), make(chan struct{})
+	slow := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { close(arrived); <-goOn }))
+	defer slow.Close()
+	defer close(goOn)
+	v, _ := release.ParseVersion("0.1.0")
+	u := New(feed.New(slow.URL), t.TempDir(), nil, release.Installation{Image: v, Running: v}, nil)
+	go u.Check(t.Context(), true)
+	<-arrived
+	done := make(chan *Offer)
+	go func() { done <- u.Latest() }()
+	select {
+	case <-done:
+	case <-time.After(5 * time.Second):
+		t.Error("the status waits for the update server")
+	}
+}

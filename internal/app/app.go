@@ -18,6 +18,7 @@ import (
 	"github.com/roobir/f12/internal/authority"
 	"github.com/roobir/f12/internal/blocklist"
 	"github.com/roobir/f12/internal/control"
+	"github.com/roobir/f12/internal/engine"
 	"github.com/roobir/f12/internal/feed"
 	"github.com/roobir/f12/internal/hosts"
 	"github.com/roobir/f12/internal/launcher"
@@ -103,16 +104,16 @@ func (c Config) start(ctx context.Context, g *errgroup.Group, st *store.Store) e
 	if err != nil {
 		return err
 	}
-	fleet.Requests = siem.Remote
 	x, local := xds.New(), c.Mode != ModeControl
 	ctl := control.New(st, x, fleet, control.Options{Local: local, Bind: c.Bind, HTTPPort: c.HTTPPort, HTTPSPort: c.HTTPSPort, HealthPort: c.HealthPort,
-		Blocklist: blocklist.File(c.RunDir), Roots: roots.File(c.RunDir), WAF: filter, Requests: siem.WantsRequests()})
+		Blocklist: blocklist.File(c.RunDir), Roots: roots.File(c.RunDir), HealthLog: engine.HealthLog(c.RunDir), WAF: filter, Requests: siem.WantsRequests()})
 	firewall.Control = ctl
 	siem.Config = func() *model.Config { active, _ := ctl.Active(); return active.Config }
 	reputation, err := c.reputation(ctx, g, ctl, fleet)
 	if err != nil {
 		return err
 	}
+	kept := visitors(st, reputation, siem, fleet)
 	if err := ctl.Restore(ctx); err != nil {
 		return fmt.Errorf("load the configuration: %w", err)
 	}
@@ -140,7 +141,7 @@ func (c Config) start(ctx context.Context, g *errgroup.Group, st *store.Store) e
 	if err != nil {
 		return err
 	}
-	for _, run := range []func(context.Context){manager.Run, own.Run, firewall.Run, reputation.Run, hub.Run, meter.Run, watcher.Run, siem.Run, c.tellNews(server)} {
+	for _, run := range []func(context.Context){manager.Run, own.Run, firewall.Run, reputation.Run, kept.Run, hub.Run, meter.Run, watcher.Run, siem.Run, c.tellNews(server)} {
 		g.Go(func() error { run(ctx); return nil })
 	}
 	serveHTTP(ctx, g, admintls.New(admin, ctl.AdminCertificate), handler)

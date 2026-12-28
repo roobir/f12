@@ -32,23 +32,24 @@ type Keeper struct {
 	changed chan struct{}
 
 	mu      sync.Mutex
-	list    List
+	list    Sorted
 	written []netip.Prefix
 }
 
 // Open continues with the list from before a restart. The file exists afterwards, because Envoy
 // refuses settings that name a missing one.
 func Open(runDir string) (*Keeper, error) {
-	k := &Keeper{runDir: runDir, changed: make(chan struct{}, 1), list: List{}}
+	k := &Keeper{runDir: runDir, changed: make(chan struct{}, 1)}
 	if err := os.MkdirAll(filepath.Dir(File(runDir)), 0o700); err != nil {
 		return nil, err
 	}
 	raw, err := os.ReadFile(k.state())
 	if err == nil {
-		if k.list, err = Decode(raw); err != nil {
+		l, err := Decode(raw)
+		if err != nil {
 			slog.Warn("starting with an empty list of blocked addresses", "err", err)
-			k.list = List{}
 		}
+		k.list = l.Sorted()
 	} else if !errors.Is(err, fs.ErrNotExist) {
 		return nil, err
 	}
@@ -59,8 +60,9 @@ func (k *Keeper) state() string { return filepath.Join(k.runDir, stateName) }
 
 // Set replaces the list. Run writes it.
 func (k *Keeper) Set(l List) {
+	sorted := l.Sorted()
 	k.mu.Lock()
-	k.list = l
+	k.list = sorted
 	k.mu.Unlock()
 	select {
 	case k.changed <- struct{}{}:
@@ -95,32 +97,33 @@ func (k *Keeper) Run(ctx context.Context) {
 // save remembers the list for the next start.
 func (k *Keeper) save() error {
 	k.mu.Lock()
-	raw := k.list.Encode()
+	l := k.list
 	k.mu.Unlock()
-	return k.replace(k.state(), raw)
+	return k.replace(k.state(), l.encode())
 }
 
 // write gives Envoy the ranges that are blocked now, if they are not the ones it has.
 func (k *Keeper) write() error {
 	k.mu.Lock()
-	ranges := k.list.Ranges(time.Now())
+	l := k.list
 	k.mu.Unlock()
-	found := len(ranges)
-	ranges = ranges[:min(found, Max)]
-	if k.written != nil && slices.Equal(ranges, k.written) {
+	now := l.Ranges(time.Now())
+	found := len(now)
+	now = now[:min(found, Max)]
+	if k.written != nil && slices.Equal(now, k.written) {
 		return nil
 	}
 	if found > Max {
 		slog.Warn("the list of blocked addresses is too long; the rest is not blocked", "ranges", found, "blocked", Max)
 	}
-	raw, err := forEnvoy(ranges)
+	raw, err := forEnvoy(now)
 	if err != nil {
 		return err
 	}
 	if err := k.replace(File(k.runDir), raw); err != nil {
 		return err
 	}
-	k.written = ranges
+	k.written = now
 	return nil
 }
 

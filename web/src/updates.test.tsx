@@ -63,6 +63,53 @@ test("an answer that got lost during an update is not a failure", async () => {
   expect(screen.queryByText(/unexpected answer/)).toBeNull();
 });
 
+test("looking for updates again during the restart does not hide how the update goes", async () => {
+  const offer = { running: "0.1.2", install: "0.1.3", changelog: "Notes", checkedAt: 1 };
+  let restarting = false;
+  open("/system", {
+    "GET status": { body: { ...status, offer: undefined } },
+    "GET update?again=1": () => (restarting ? { status: 503 } : { body: offer }),
+    "POST update/0.1.3": () => {
+      restarting = true;
+      return { status: 503 };
+    },
+  });
+  await userEvent.click(await screen.findByRole("button", { name: "Check for updates" }));
+  await userEvent.click(await screen.findByRole("button", { name: "Install 0.1.3" }));
+  await new Promise((done) => setTimeout(done, 200));
+  expect(screen.queryByText(/unexpected answer/)).toBeNull();
+  expect(screen.getByText(/Starting F12 0.1.3/)).toBeTruthy();
+});
+
+test("an update that was undone does not stay on starting", async () => {
+  const offer = { running: "0.1.2", install: "0.1.3", changelog: "Notes", checkedAt: 1 };
+  const alert = { version: "0.1.3", instead: "0.1.2", reason: "it did not start in time", at: "2026-12-26T10:00:00Z" };
+  let back = false;
+  open("/system", {
+    "GET status": () => ({
+      body: { ...status, offer, launcher: { ...status.launcher, ...(back && { alert }) } },
+    }),
+    "POST update/0.1.3": () => {
+      back = true;
+      return { status: 503 };
+    },
+  });
+  await userEvent.click(await screen.findByRole("button", { name: "Install 0.1.3" }));
+  expect(await screen.findByText(/F12 0.1.3 was undone, and 0.1.2 runs again/)).toBeTruthy();
+  expect(screen.queryByText(/Starting F12/)).toBeNull();
+});
+
+test("a second try does not show how the first one ended", async () => {
+  const offer = { running: "0.1.2", install: "0.1.3", changelog: "Notes", checkedAt: 1 };
+  const alert = { version: "0.1.3", instead: "0.1.2", reason: "it did not start in time", at: "2026-12-26T10:00:00Z" };
+  open("/system", {
+    "GET status": { body: { ...status, offer, launcher: { ...status.launcher, alert } } },
+    "POST update/0.1.3": { status: 503 },
+  });
+  await userEvent.click(await screen.findByRole("button", { name: "Install 0.1.3" }));
+  expect(await screen.findByText(/Starting F12 0.1.3/)).toBeTruthy();
+});
+
 test("hosts that are behind are updated from here, or with a command", async () => {
   const host = {
     group: "default",

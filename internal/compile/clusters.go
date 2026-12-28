@@ -1,8 +1,6 @@
 package compile
 
 import (
-	"encoding/hex"
-
 	clusterv3 "github.com/envoyproxy/go-control-plane/envoy/config/cluster/v3"
 	corev3 "github.com/envoyproxy/go-control-plane/envoy/config/core/v3"
 	upstreamv3 "github.com/envoyproxy/go-control-plane/envoy/extensions/upstreams/http/v3"
@@ -56,7 +54,7 @@ func (c *compiler) cluster(p model.Pool) *clusterv3.Cluster {
 			BaseEjectionTime: secs(max(o.EjectSecs, 1)), MaxEjectionPercent: u32(o.MaxEjectPerc)}
 	}
 	if m, ok := c.monitors[p.MonitorID]; ok {
-		out.HealthChecks = []*corev3.HealthCheck{healthCheck(m, p.HTTP2)}
+		out.HealthChecks = []*corev3.HealthCheck{c.healthCheck(m, p)}
 	}
 	return out
 }
@@ -73,35 +71,4 @@ func httpOptions(p model.Pool) *upstreamv3.HttpProtocolOptions {
 			AutoSni: p.UpstreamTLS.SNI == "", AutoSanValidation: p.UpstreamTLS.Verify}
 	}
 	return out
-}
-
-func healthCheck(m model.Monitor, http2 bool) *corev3.HealthCheck {
-	h := &corev3.HealthCheck{Interval: secs(m.Interval), Timeout: secs(m.Timeout), HealthyThreshold: u32(m.Rise), UnhealthyThreshold: u32(m.Fall),
-		// Pools without traffic are checked just as often, so the status page is never stale.
-		NoTrafficInterval: secs(m.Interval)}
-	switch m.Kind {
-	case "tcp":
-		h.HealthChecker = &corev3.HealthCheck_TcpHealthCheck_{TcpHealthCheck: &corev3.HealthCheck_TcpHealthCheck{}}
-	case "grpc":
-		h.HealthChecker = &corev3.HealthCheck_GrpcHealthCheck_{GrpcHealthCheck: &corev3.HealthCheck_GrpcHealthCheck{}}
-	default:
-		method := corev3.RequestMethod(corev3.RequestMethod_value[m.Method])
-		if method == corev3.RequestMethod_METHOD_UNSPECIFIED {
-			method = corev3.RequestMethod_GET
-		}
-		check := &corev3.HealthCheck_HttpHealthCheck{Path: m.Path, Host: m.Host, Method: method}
-		if http2 {
-			check.CodecClientType = typev3.CodecClientType_HTTP2
-		}
-		ranges, _ := model.ParseStatuses(m.Statuses) // validated before compiling
-		for _, r := range ranges {
-			check.ExpectedStatuses = append(check.ExpectedStatuses, &typev3.Int64Range{Start: int64(r.From), End: int64(r.To) + 1})
-		}
-		if m.Contains != "" {
-			check.Receive = []*corev3.HealthCheck_Payload{{Payload: &corev3.HealthCheck_Payload_Text{Text: hex.EncodeToString([]byte(m.Contains))}}}
-			check.ResponseBufferSize = wrapperspb.UInt64(64 << 10)
-		}
-		h.HealthChecker = &corev3.HealthCheck_HttpHealthCheck_{HttpHealthCheck: check}
-	}
-	return h
 }

@@ -54,6 +54,14 @@ export const get = <T>(path: string, options: { every?: number; enabled?: boolea
   enabled: options.enabled,
 });
 
+/** Looks for a request until it is there: it can arrive a moment after the visitor saw its support ID. */
+export const search = <T>(path: string, enabled: boolean) => ({
+  queryKey: [path],
+  queryFn: () => call<T[]>("GET", path),
+  refetchInterval: (query: { state: { data?: T[] } }) => (query.state.data?.length ? (false as const) : 5_000),
+  enabled,
+});
+
 /**
  * The signed-in user, or null. Being signed out is an answer and not an error: errors are cleared
  * while a query runs again, which would remove the sign-in form while someone is typing.
@@ -81,10 +89,9 @@ export function useEvents({ before = 0, news = "", group = "" }: { before?: numb
 export const useChanges = () => useQuery(get<Change[] | null>("changes", { every: 30_000 }));
 export const useSnapshots = () => useQuery(get<Snapshot[] | null>("snapshots"));
 export const useAudit = () => useQuery(get<AuditEntry[] | null>("audit"));
-/** A page of events, newest first. "before" continues after the last event of the previous page. */
 /** The request with this support ID, if the attack filter stored it. */
-export const useAttackById = (id: string) =>
-  useQuery(get<Attack[]>(`attacks?request=${id}`, { enabled: id !== "", every: 5_000 }));
+export const useAttackById = (id: string) => useQuery(search<Attack>(`attacks?request=${id}`, id !== ""));
+/** A page of attacks, newest first. "before" continues after the last one of the previous page. */
 export const useAttacks = (filter: { site: string; outcome: string; before: number }) => {
   const { site, outcome, before } = filter;
   const query = new URLSearchParams({

@@ -1,6 +1,9 @@
 // Every request that looked like an attack, newest first, by site and outcome.
+import { Link } from "wouter";
+import { useListedCounts } from "@/api/listed";
 import type { Stored } from "@/api/model";
 import { useAttacks } from "@/api/queries";
+import { count } from "@/lib/utils";
 import { AttackRow } from "./attack-row";
 import { Failure } from "./form";
 import { Card, Empty, Loading } from "./layout";
@@ -42,6 +45,7 @@ export function AttackEvents({ sites, filter, setFilter }: Props) {
   );
   return (
     <Card title="Events" action={filters}>
+      <KeptOutBefore site={filter.site} />
       {error && <Failure error={error} />}
       {!events && !error && <Loading />}
       {events?.length === 0 && (
@@ -63,5 +67,21 @@ export function AttackEvents({ sites, filter, setFilter }: Props) {
         )}
       </div>
     </Card>
+  );
+}
+
+/** The attack filter never sees whom CrowdSec keeps out, so this list would look too quiet. */
+function KeptOutBefore({ site }: { site: string }) {
+  const sites = useListedCounts().data?.sites.filter((c) => !site || c.site === site) ?? [];
+  const blocked = sites.reduce((sum, c) => sum + c.blocked, 0);
+  if (blocked === 0) return null;
+  return (
+    <p className="mb-4 text-muted">
+      CrowdSec stopped {count(blocked, "more request")} in the last 24 hours before the attack filter saw{" "}
+      {blocked === 1 ? "it" : "them"}.{" "}
+      <Link href={`/crowdsec${site ? `?site=${site}` : ""}#visitors`} className="link">
+        See who
+      </Link>
+    </p>
   );
 }

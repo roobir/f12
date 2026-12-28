@@ -13,6 +13,8 @@ export type SupportId = {
   id: string;
   /** Known without a stored request. Missing for the attack filter, which stores what it blocks. */
   reason?: string;
+  /** CrowdSec was the reason, and F12 keeps some of these requests. */
+  listed?: boolean;
 };
 
 export function readSupportId(text: string): SupportId | undefined {
@@ -20,7 +22,8 @@ export function readSupportId(text: string): SupportId | undefined {
   if (!id) return undefined;
   if (!mark) return { id: id.toLowerCase() };
   const reason = reasons[mark.toUpperCase()];
-  return reason ? { id: id.toLowerCase(), reason } : undefined;
+  if (!reason) return undefined;
+  return { id: id.toLowerCase(), reason, ...(mark.toUpperCase() === "L" && { listed: true }) };
 }
 
 export const pathToSupportId = (text: string): string => `/attacks?id=${encodeURIComponent(text.trim())}`;

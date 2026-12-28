@@ -20,7 +20,8 @@ Enter the ID under **Attacks > Find a support ID**, or in the search at the top.
 | `R-` | A rule of the site that denies the address |
 | `T-` | A request limit |
 
-F12 stores only the requests that the attack filter found; for the others the letter is all it knows. Error pages of your apps, gRPC
+F12 stores the requests that the attack filter found, and the last ones of [addresses that CrowdSec lists](crowdsec.md); for the others
+the letter is all it knows. Error pages of your apps, gRPC
 and the answers of your own scripts stay as they are.
 
 ## Request limits
@@ -65,6 +66,21 @@ Know its limits:
 The **learning report** of a site, under **Attacks**, groups what the filter found while it was learning. Tick what is normal for your
 site, so that F12 makes an exception for it, and leave the rest to be blocked. **Start blocking** does both, and you publish as
 always. The hints beside each finding are only that: look at the examples.
+
+## Nextcloud and Git
+
+Their normal requests look like attacks: synchronising uses commands that websites do not have, and a stored file or a commit can
+contain anything. Choose **App** in the attack filter of the site, so that you do not need exceptions for this:
+
+| App | Allows | Not searched for attacks |
+|---|---|---|
+| Nextcloud or WebDAV | The commands of WebDAV, any name of a file under `/remote.php/dav` | Files uploaded there |
+| Git | Push and pull, Git LFS, any name of a file in the source code | The content of a push or pull, and the text of the editor |
+
+Other WebDAV servers can use the first setting too, but F12 searches their files, as it only knows the addresses of Nextcloud.
+
+Everything else is checked as on other sites, including signing in, searching and the address of these requests. Keep the site on
+**Learning** for a few days all the same, as apps inside Nextcloud can have requests of their own.
 
 ## Hidden steps to another folder
 

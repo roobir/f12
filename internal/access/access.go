@@ -1,5 +1,4 @@
-// Package access carries what visitors asked for from Envoy to the syslog export. Nothing of it is stored,
-// and Envoy only sends it while an administrator wants it.
+// Package access carries what visitors asked for from Envoy to the syslog export, and to the list of what CrowdSec blocks.
 package access
 
 import (
@@ -26,7 +25,19 @@ type Request struct {
 	Millis  int64  `json:"millis"`
 	Agent   string `json:"agent,omitempty"`
 	Reason  string `json:"reason,omitempty"` // how Envoy came to the answer
+	// Listed is the ID of the site if the address is on the list of CrowdSec and the site minds.
+	Listed string `json:"listed,omitempty"`
+	// Blocked says that it was turned away for that; otherwise F12 is only watching.
+	Blocked bool `json:"blocked,omitempty"`
 }
+
+// What Envoy notes about listed addresses. The prefix is that of the filter, see package compile.
+const (
+	Notes      = "envoy.filters.http.rbac"
+	NotePrefix = "listed."
+	BlockedKey = NotePrefix + "enforced_effective_policy_id"
+	WatchedKey = NotePrefix + "shadow_effective_policy_id"
+)
 
 const (
 	bufferSize = 20_000
@@ -37,6 +48,9 @@ const (
 
 // Buffer keeps requests until somebody takes them. When it is full it counts what it loses.
 type Buffer struct {
+	// Also sees each request on its way in, even when the buffer is full. Set it before the first one.
+	Also func([]Request)
+
 	mu      sync.Mutex
 	waiting []Request
 	dropped int64
@@ -44,6 +58,9 @@ type Buffer struct {
 
 // Add never waits. dropped were lost before these.
 func (b *Buffer) Add(dropped int64, requests ...Request) {
+	if b.Also != nil && len(requests) > 0 {
+		b.Also(requests)
+	}
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	fits := min(len(requests), bufferSize-len(b.waiting))
@@ -100,10 +117,15 @@ func read(e *accesslogv3.HTTPAccessLogEntry) Request {
 	if addr, err := netip.ParseAddr(client); err == nil {
 		client = addr.Unmap().String()
 	}
+	notes := c.GetMetadata().GetFilterMetadata()[Notes].GetFields()
+	listed, blocked := notes[BlockedKey].GetStringValue(), true
+	if listed == "" {
+		listed, blocked = notes[WatchedKey].GetStringValue(), false
+	}
 	return Request{At: c.GetStartTime().AsTime().UnixMilli(), Request: q.GetRequestId(), Client: client,
 		Host: q.GetAuthority(), Method: methodOf(e), Path: path, Status: int(a.GetResponseCode().GetValue()),
 		Bytes: int64(min(a.GetResponseBodyBytes(), 1<<62)), Millis: c.GetTimeToLastDownstreamTxByte().AsDuration().Milliseconds(),
-		Agent: q.GetUserAgent(), Reason: a.GetResponseCodeDetails()}.Limited()
+		Agent: q.GetUserAgent(), Reason: a.GetResponseCodeDetails(), Listed: listed, Blocked: blocked}.Limited()
 }
 
 func methodOf(e *accesslogv3.HTTPAccessLogEntry) string {
@@ -115,7 +137,7 @@ func methodOf(e *accesslogv3.HTTPAccessLogEntry) string {
 
 // Limited returns the request with short texts, as a visitor chooses most of them.
 func (r Request) Limited() Request {
-	for _, s := range []*string{&r.Request, &r.Client, &r.Host, &r.Method, &r.Path, &r.Agent, &r.Reason} {
+	for _, s := range []*string{&r.Request, &r.Client, &r.Host, &r.Method, &r.Path, &r.Agent, &r.Reason, &r.Listed} {
 		if len(*s) > maxText {
 			end := maxText
 			for end > 0 && !utf8.RuneStart((*s)[end]) {

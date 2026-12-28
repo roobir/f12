@@ -21,7 +21,15 @@ type SiteWAF struct {
 	Mode       string      `json:"mode"`
 	ProfileID  string      `json:"profileId,omitempty"`
 	Exclusions []Exclusion `json:"exclusions,omitempty"`
+	// App tells the filter what is normal for this site, see package waf. Empty is any other app.
+	App string `json:"app,omitempty"`
 }
+
+// Kinds of apps whose normal requests look like attacks.
+const (
+	AppDAV = "webdav" // Nextcloud and others that synchronise files
+	AppGit = "git"
+)
 
 // Exclusion keeps one rule from looking at something that is fine on this site.
 type Exclusion struct {
@@ -85,6 +93,7 @@ func (w SiteWAF) validate(k checker, kind string, profiles map[string]bool) {
 	k.check(slices.Contains([]string{WAFOff, WAFLearn, WAFBlock}, w.Mode), "waf", "unknown attack filter mode %q", w.Mode)
 	k.check(w.Mode == WAFOff || kind == KindHTTP, "waf", "the attack filter needs a site that F12 decrypts")
 	k.check(w.ProfileID == "" || profiles[w.ProfileID], "waf", "the attack filter profile no longer exists")
+	k.check(slices.Contains([]string{"", AppDAV, AppGit}, w.App), "waf", "unknown kind of app %q", w.App)
 	k.check(len(w.Exclusions) <= maxExclusions, "waf", "a site can have %d exceptions; use a lower level instead", maxExclusions)
 	for _, e := range w.Exclusions {
 		if err := e.Check(); err != nil {

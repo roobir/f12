@@ -24,7 +24,7 @@ func TestFailingNeedsSeveralFailuresInARow(t *testing.T) {
 	} {
 		now = now.Add(step.after)
 		o.update(reading{at: now, sites: map[string]counters{"s": {total: step.total, gateway: step.gateway}}})
-		if got := o.failing("s", now); got != step.want {
+		if _, got := o.failing("s", now); got != step.want {
 			t.Errorf("step %d: failing %v", i, got)
 		}
 	}

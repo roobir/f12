@@ -4,9 +4,12 @@ package live
 
 import (
 	"context"
+	"path/filepath"
 	"slices"
 	"strings"
 	"time"
+
+	"github.com/roobir/f12/internal/engine"
 )
 
 // maxGap is how far apart two readings may be. Rates over a longer time would be misleading.
@@ -17,11 +20,12 @@ type Sampler struct {
 	envoy    envoy
 	before   *reading
 	outcomes outcomes
+	faults   faults
 }
 
 // NewSampler measures the Envoy behind an admin socket.
 func NewSampler(adminSocket string) *Sampler {
-	return &Sampler{envoy: envoy{adminSocket}, outcomes: outcomes{}}
+	return &Sampler{envoy: envoy{adminSocket}, outcomes: outcomes{}, faults: faults{path: engine.HealthLog(filepath.Dir(adminSocket))}}
 }
 
 // Sample takes a reading. If Envoy does not answer, the sample says that it is down.
@@ -38,8 +42,9 @@ func (s *Sampler) Sample(ctx context.Context) Sample {
 	out.Early = s.before == nil
 	s.before = &now
 	s.outcomes.update(now)
+	s.faults.explain(out.Pools)
 	for id, site := range out.Sites {
-		site.Failing = s.outcomes.failing(id, now.at)
+		site.FailedAt, site.Failing = s.outcomes.failing(id, now.at)
 		out.Sites[id] = site
 	}
 	return out
@@ -55,7 +60,7 @@ var severity = []string{Healthy, Draining, Offline, Failed}
 
 // Merge adds up what several hosts measured. The time to answer is the average, weighted by traffic.
 func Merge(samples []Sample) Sample {
-	out := none()
+	out, seen := none(), map[string]int{} // on how many hosts a server is known
 	out.Hosts = shares(samples)
 	for _, s := range samples {
 		out.Engine = out.Engine || s.Engine
@@ -78,8 +83,17 @@ func Merge(samples []Sample) Sample {
 		}
 		for id, members := range s.Pools {
 			for _, m := range members {
+				seen[faultKey(id, m.Host+" "+m.Address)]++
+				if m.State == Failed {
+					m.FailedOn = []string{s.Host}
+				}
 				out.Pools[id] = addMember(out.Pools[id], m)
 			}
+		}
+	}
+	for id, members := range out.Pools {
+		for i := range members {
+			members[i].onlySome(seen[faultKey(id, members[i].Host+" "+members[i].Address)])
 		}
 	}
 	return out
@@ -107,8 +121,9 @@ func addMember(list []Member, m Member) []Member {
 		return list
 	}
 	list[i].Active += m.Active
+	list[i].FailedOn = append(list[i].FailedOn, m.FailedOn...)
 	if slices.Index(severity, m.State) > slices.Index(severity, list[i].State) {
-		list[i].State = m.State
+		list[i].State, list[i].Fault = m.State, m.Fault
 	}
 	return list
 }

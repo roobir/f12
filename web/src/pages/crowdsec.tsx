@@ -2,19 +2,24 @@
 
 import { sentence } from "@/api/client";
 import type { CrowdSecStatus } from "@/api/crowdsec";
+import { useListedCounts } from "@/api/listed";
 import { useLive } from "@/api/live";
 import type { Settings } from "@/api/model";
 import { useCrowdSec, useDraft } from "@/api/queries";
 import { CrowdSecForm } from "@/components/crowdsec-form";
 import { Failure } from "@/components/form";
 import { Card, Loading, Page } from "@/components/layout";
+import { ListedVisitors } from "@/components/listed-visitors";
 import { State } from "@/components/state";
 import { defaults } from "@/lib/defaults";
+import { useAllowed } from "@/lib/roles";
 import { when } from "@/lib/utils";
 
 export function CrowdSecPage() {
   const { data: draft, error } = useDraft();
   const status = useCrowdSec();
+  const auditor = useAllowed("auditor"); // the list has addresses of visitors
+  const past = (useListedCounts().data?.sites.length ?? 0) > 0; // also after it was switched off
   if (!draft || !status.data) {
     const failed = error ?? status.error;
     return failed ? <Failure error={failed} /> : <Loading />;
@@ -28,6 +33,7 @@ export function CrowdSecPage() {
   return (
     <Page title="CrowdSec">
       <Now status={status.data} />
+      {auditor && (status.data.on || past) && <ListedVisitors sites={draft.sites} on={status.data.on} />}
       <CrowdSecForm key={stored.version} stored={stored} keyStored={status.data.keyStored} />
     </Page>
   );

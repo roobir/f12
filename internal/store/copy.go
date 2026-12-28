@@ -12,7 +12,7 @@ import (
 var (
 	movedTables = []string{"objects", "snapshots", "certificates", "secrets", "users", "recovery_codes", "hosts", "join_codes",
 		"audit", "incidents", "rulepacks", "rule_state", "standby"}
-	eventTables = []string{"attacks", "trials"}
+	eventTables = []string{"attacks", "trials", "listed"}
 )
 
 func (s *Store) copyTo(ctx context.Context, tx *txn, m Move) ([]Moved, error) {
@@ -30,6 +30,11 @@ func (s *Store) copyTo(ctx context.Context, tx *txn, m Move) ([]Moved, error) {
 		}
 		if err := step.apply(ctx, tx); err != nil {
 			return nil, fmt.Errorf("create the tables: %w", err)
+		}
+	}
+	for _, q := range []string{listedSchema, listedIndex} {
+		if _, err := tx.ExecContext(ctx, q); err != nil {
+			return nil, err
 		}
 	}
 	out := []Moved{}

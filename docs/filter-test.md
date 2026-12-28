@@ -53,7 +53,8 @@ Level 1 is the default. Higher levels stop more of both; each site can have its 
 - Git: Sending changes (rules 920420, 930130)
 
 Every filter of this kind confuses text about code with code. So a new site starts with **Learning**: F12 then reports what it
-would have stopped, and you allow what your app needs before you switch to **Blocking**. Git over HTTPS needs such exceptions.
+would have stopped, and you allow what your app needs before you switch to **Blocking**. For Git and
+Nextcloud, choose the **App** of the site instead: it allows their normal requests.
 
 ## An independent test
 
