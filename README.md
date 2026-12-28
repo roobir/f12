@@ -4,11 +4,13 @@ A self-hosted reverse proxy and web application firewall in one. F12 puts a web 
 [Envoy](https://www.envoyproxy.io), looks after your certificates, and blocks attacks with [Coraza](https://coraza.io) and the OWASP
 Core Rule Set. Run it as one container at home, or as several hosts that take over from each other.
 
-> **F12 is young.** It works and is tested, but few people have used it yet. Try it beside what you have before you rely on it.
+> **F12 is young.** Every change is tested, but only a few people use it so far. Run it beside what you have, and switch when you
+> trust it.
 
 - **Certificates** from Let's Encrypt over DNS-01, also wildcards, or from F12's own authority for your network, renewed by themselves
 - **Load balancing** with health checks, weights and standby servers
-- **Attack filter** for each site, which first learns what is normal and then blocks
+- **Attack filter** for each site, which first learns what is normal and then blocks. It knows Nextcloud and Git
+- **Known attackers** stay out with a list from CrowdSec, and F12 shows who and why
 - **Sign-in** in front of any app, with OpenID Connect
 - **High availability:** two hosts share one address, and one takes over when the other fails
 - **Safe changes:** review, publish, go back. Signed updates that undo themselves if they fail
@@ -42,7 +44,7 @@ With Docker:
 
 ```sh
 mkdir f12 && cd f12
-curl -fsSLO https://raw.githubusercontent.com/roobir/f12/v0.1.3/deploy/aio/compose.yaml
+curl -fsSLO https://raw.githubusercontent.com/roobir/f12/v0.1.4/deploy/aio/compose.yaml
 docker compose up -d
 docker compose exec f12 f12 setup-code   # the one-time code for the first sign-in
 ```
@@ -51,6 +53,7 @@ Then open `https://<host>:8181` and enter the code. The browser warns once, beca
 port 8181 to the internet, and **back up `/data`**: it holds the settings, the certificates and the encryption key.
 
 For **Proxmox**, **Podman** and **k3s** there are one-line installers: see [scripts.npf.network](https://scripts.npf.network/#f12).
+The container on Proxmox has no password: get into it with `pct enter ID` on the Proxmox host.
 
 ## Update
 

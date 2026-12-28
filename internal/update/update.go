@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/roobir/f12/internal/feed"
@@ -30,9 +31,10 @@ type Updater struct {
 	install  release.Installation
 	launcher *launcher.Client
 
-	mu      sync.Mutex // one check or installation at a time
-	offer   *Offer
+	mu      sync.Mutex // one check or installation at a time, which can take minutes
 	checked time.Time
+
+	offer atomic.Pointer[Offer] // nobody who reads it waits for the update server
 }
 
 // New creates an updater. client may be nil, which leaves checking available but not installing.
@@ -75,8 +77,8 @@ func (u *Updater) Check(ctx context.Context, again bool) (*Offer, error) {
 }
 
 func (u *Updater) check(ctx context.Context, maxAge time.Duration) (*Offer, error) {
-	if u.offer != nil && time.Since(u.checked) < maxAge {
-		return u.offer, nil
+	if o := u.offer.Load(); o != nil && time.Since(u.checked) < maxAge {
+		return o, nil
 	}
 	list, err := u.list(ctx, maxAge)
 	if err != nil {
@@ -102,8 +104,9 @@ func (u *Updater) check(ctx context.Context, maxAge time.Duration) (*Offer, erro
 		}
 		offer.Security = offer.Security || security
 	}
-	u.offer, u.checked = offer, time.Now()
+	u.checked = time.Now()
 	offer.CheckedAt = u.checked.Unix()
+	u.offer.Store(offer)
 	return offer, nil
 }
 

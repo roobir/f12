@@ -8,15 +8,24 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/roobir/f12/internal/model"
 	"github.com/roobir/f12/internal/waf/exam"
 )
 
+var oneExam sync.Mutex // F12 refuses a second one, and these tests run side by side
+
 func TestExamAgreesWithEnvoy(t *testing.T) {
+	for _, app := range []string{"", model.AppDAV, model.AppGit} {
+		t.Run("app "+app, func(t *testing.T) { agree(t, app) })
+	}
+}
+
+func agree(t *testing.T, app string) {
 	const refused = http.StatusForbidden
-	w := model.SiteWAF{Mode: model.WAFBlock, Exclusions: []model.Exclusion{{RuleID: 941100, PathKind: "prefix", Path: "/search"}}}
+	w := model.SiteWAF{Mode: model.WAFBlock, App: app, Exclusions: []model.Exclusion{{RuleID: 941100, PathKind: "prefix", Path: "/search"}}}
 	r, events := protected(t, hello, w)
 	s := site("s", "x.test", "p")
 	s.WAF = w
@@ -24,7 +33,9 @@ func TestExamAgreesWithEnvoy(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	oneExam.Lock()
 	result, err := exam.Run(t.Context(), s, model.DefaultWAFProfile, in.Filters()[0], exam.Options{Brief: true})
+	oneExam.Unlock()
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -62,11 +62,7 @@ func (c *compiler) upstreamTLS(p model.Pool) *corev3.TransportSocket {
 		}
 		ctx.ValidationContextType = &tlsv3.CommonTlsContext_ValidationContext{ValidationContext: &tlsv3.CertificateValidationContext{TrustedCa: ca}}
 	}
-	sni := p.UpstreamTLS.SNI
-	if sni == "" {
-		sni = c.monitors[p.MonitorID].Host
-	}
-	return c.socket("tls", &tlsv3.UpstreamTlsContext{Sni: sni, CommonTlsContext: ctx})
+	return c.socket("tls", &tlsv3.UpstreamTlsContext{Sni: c.Config.CheckName(c.monitors[p.MonitorID], p), CommonTlsContext: ctx})
 }
 
 func (c *compiler) socket(name string, m proto.Message) *corev3.TransportSocket {

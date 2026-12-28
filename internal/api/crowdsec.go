@@ -18,7 +18,7 @@ type crowdSecView struct {
 }
 
 func (s *Server) crowdSecRoutes(mux *http.ServeMux) {
-	s.read(mux, "GET /api/v1/crowdsec", auth.RoleOperator, func(r *http.Request) (any, error) {
+	s.read(mux, "GET /api/v1/crowdsec", auth.RoleReader, func(r *http.Request) (any, error) {
 		out := crowdSecView{Status: s.CrowdSec.Status()}
 		draft, err := s.Store.Draft(r.Context())
 		if err != nil || draft.Settings.CrowdSec == nil {

@@ -21,6 +21,7 @@ import (
 	"github.com/roobir/f12/internal/hosts"
 	"github.com/roobir/f12/internal/launcher"
 	"github.com/roobir/f12/internal/live"
+	"github.com/roobir/f12/internal/model"
 	"github.com/roobir/f12/internal/release"
 	"github.com/roobir/f12/internal/rulepack"
 	"github.com/roobir/f12/internal/served"
@@ -65,19 +66,19 @@ func (c Config) followStandby(ctx context.Context, fleet *hosts.Service) error {
 
 // samples measures all hosts, including this one if it carries traffic.
 func (c Config) samples(fleet *hosts.Service, ctl *control.Controller) func(context.Context) live.Sample {
-	local := live.NewSampler(engine.AdminSocket(c.RunDir))
+	local, known := live.NewSampler(engine.AdminSocket(c.RunDir)), &facts{}
 	return func(ctx context.Context) live.Sample {
 		all, missing := fleet.Samples()
 		if c.Mode != ModeControl {
 			all = append(all, local.Sample(ctx))
 		}
-		out, active := live.Merge(all), map[string]bool{}
-		out.Early = out.Early || missing
 		snapshot, _ := ctl.Active()
-		for _, p := range snapshot.Config.Pools {
-			active[p.ID] = p.MonitorID != "" || p.Outlier.Enabled
-		}
-		out.MarkUnchecked(func(pool string) bool { return active[pool] })
+		known.learn(snapshot.Config)
+		known.recovery.Forgive(all, known.sites)
+		out := live.Merge(all)
+		out.Early = out.Early || missing
+		out.MarkUnchecked(func(pool string) bool { return known.checked[pool] })
+		out.Explain(func(pool string) (model.Monitor, bool) { m, ok := known.monitors[pool]; return m, ok })
 		return out
 	}
 }

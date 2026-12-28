@@ -25,7 +25,7 @@ export type SitePath = {
   signIn: boolean;
   rewriteTo?: string;
   pool: string;
-  members: { name: string; state: MemberState }[];
+  members: { name: string; state: MemberState; why?: string }[];
   traffic?: LiveSite;
 };
 
@@ -39,10 +39,10 @@ export function pathOf(site: Site, draft: Draft, live: Sample | null): SitePath 
     filter: site.waf.mode,
     signIn: site.signIn !== undefined,
     pool: pool?.name ?? "",
-    members: (pool?.members ?? []).map((m) => ({
-      name: `${m.address}:${m.port}`,
-      state: memberState(m.state, liveMember(m, reported)),
-    })),
+    members: (pool?.members ?? []).map((m) => {
+      const now = liveMember(m, reported);
+      return { name: `${m.address}:${m.port}`, state: memberState(m.state, now), why: whyFailed(now) };
+    }),
     traffic: live?.sites?.[site.id],
   };
 }
@@ -92,6 +92,14 @@ export function memberState(configured: string, live?: LiveMember): MemberState 
   if (configured === "offline") return "offline";
   if (live) return live.state;
   return configured === "drain" ? "draining" : "unknown";
+}
+
+/** Why a server fails, and for whom if not for all. Missing if it works or if nobody knows. */
+export function whyFailed(live?: LiveMember): string | undefined {
+  if (live?.state !== "failed") return undefined;
+  const hosts = (live.failedOn ?? []).map((h) => h || "the control host").join(", ");
+  const parts = [live.problem, hosts && `only from ${hosts}`].filter(Boolean);
+  return parts.length > 0 ? parts.join(", ") : undefined;
 }
 
 /** Envoy reports the configured host next to the address it resolved to. */

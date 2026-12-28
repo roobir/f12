@@ -1,6 +1,7 @@
 // A newer version: what it brings, how to get it, and how the last update went.
+import { useState } from "react";
 import { Link } from "wouter";
-import { ApiError, call } from "@/api/client";
+import { ApiError, call, sentence } from "@/api/client";
 import { useAction, useEvents, useStatus } from "@/api/queries";
 import type { Offer } from "@/api/types";
 import { useAllowed } from "@/lib/roles";
@@ -11,12 +12,33 @@ import { ReleaseNotes } from "./release-notes";
 import { State } from "./state";
 import { Button } from "./ui/button";
 
-export function UpdateOffer({ offer, running }: { offer: Offer; running: string }) {
+/** Installing a version. "begun" is true from when F12 starts again; it is true too when its answer got lost by that. */
+export function useInstall() {
+  const alert = useStatus().data?.launcher?.alert;
+  const [old, setOld] = useState<string>(); // an earlier attempt that was undone says nothing about this one
+  const install = useAction((version: string) => {
+    setOld(alert?.at);
+    return call("POST", `update/${version}`);
+  });
+  const begun = install.isSuccess || (install.error instanceof ApiError && install.error.lost);
+  const undone = begun && alert?.version === install.variables && alert?.at !== old ? alert : undefined;
+  return { ...install, begun, undone };
+}
+
+type OfferProps = { offer: Offer; running: string; install: ReturnType<typeof useInstall> };
+
+export function UpdateOffer({ offer, running, install }: OfferProps) {
   const admin = useAllowed("admin");
-  const install = useAction((version: string) => call("POST", `update/${version}`));
   const next = offer.install;
-  // F12 starts again while it answers, so the answer may get lost. The version that runs then says how it went.
-  if (install.isSuccess || (install.error instanceof ApiError && install.error.lost)) {
+  const { undone } = install;
+  // The version that runs in the end says how it went.
+  if (install.begun) {
+    if (undone)
+      return (
+        <State state="failed">
+          F12 {undone.version} was undone, and {undone.instead} runs again. Reason: {sentence(undone.reason)}
+        </State>
+      );
     if (install.variables !== running)
       return <State state="draining">Starting F12 {install.variables}. Traffic keeps flowing.</State>;
     return (
@@ -91,7 +113,6 @@ export const ImageCommands = () => (
 
 const outcomes = ["F12_UPDATED", "F12_UPDATE_KEPT", "F12_UPDATE_UNDONE"];
 
-/** What became of the last update. */
 export function LastUpdate() {
   const events = useEvents({ news: "true", group: "system" }).data ?? [];
   const last = events.find((e) => outcomes.includes(e.code));

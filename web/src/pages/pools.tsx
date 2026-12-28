@@ -1,10 +1,11 @@
 // The list of pools with the state of their members.
+import { sentence } from "@/api/client";
 import { useLive } from "@/api/live";
 import type { Pool } from "@/api/model";
 import { ObjectList } from "@/components/object-list";
 import { State } from "@/components/state";
 import { usesPool } from "@/lib/quick";
-import { liveMember, memberState, stateNames } from "@/lib/site-view";
+import { liveMember, memberState, stateNames, whyFailed } from "@/lib/site-view";
 import { algorithms } from "./pool-options";
 
 export const Pools = () => (
@@ -31,7 +32,7 @@ function Members({ pool }: { pool: Pool }) {
     <ul>
       {pool.members.map((m) => {
         const live = liveMember(m, reported);
-        const state = memberState(m.state, live);
+        const [state, why] = [memberState(m.state, live), whyFailed(live)];
         return (
           <li key={`${m.address}:${m.port}`}>
             <State state={state}>
@@ -43,6 +44,7 @@ function Members({ pool }: { pool: Pool }) {
                 {live && live.active > 0 && `, ${live.active} active`}
               </span>
             </State>
+            {why && <span className="block pl-5 text-[13px] text-stop">{sentence(why)}</span>}
           </li>
         );
       })}

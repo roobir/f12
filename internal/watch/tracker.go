@@ -126,7 +126,9 @@ func (t *tracker) current() []store.Incident {
 	defer t.mu.Unlock()
 	out := []store.Incident{}
 	for _, p := range t.open {
-		out = append(out, p.Incident)
+		i := p.Incident
+		i.Fading = p.absent > 0
+		out = append(out, i)
 	}
 	slices.SortFunc(out, func(a, b store.Incident) int {
 		if a.Severity != b.Severity {

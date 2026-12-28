@@ -36,9 +36,13 @@ function Problem({ problem }: { problem: FlowEvent }) {
   return (
     <li className="flex items-center justify-between gap-4 py-2">
       <span>
-        <State state={shapeOf(problem)}>
+        <State state={problem.fading ? "draining" : shapeOf(problem)}>
           <strong className="font-semibold">{problem.message}</strong>{" "}
-          <span className="text-muted">for {lasting(Date.now() / 1000 - problem.startedAt)}</span>
+          <span className="text-muted">
+            {problem.fading
+              ? "It works again. F12 watches it for a moment."
+              : `for ${lasting(Date.now() / 1000 - problem.startedAt)}`}
+          </span>
         </State>
       </span>
       {page && (

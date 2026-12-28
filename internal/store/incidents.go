@@ -23,6 +23,8 @@ type Incident struct {
 	Message  string `json:"message"`
 	Started  int64  `json:"startedAt"`
 	Ended    int64  `json:"endedAt"` // 0: goes on
+	// Fading says that the last look did not find it any more. Not stored.
+	Fading bool `json:"fading,omitempty"`
 }
 
 const incidentColumns = `id, code, severity, kind, object, name, message, started_at, ended_at`

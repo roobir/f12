@@ -31,6 +31,7 @@ func (c *compiler) health() *listenerv3.Listener {
 				c.httpFilter("router", &routerv3.Router{SuppressEnvoyHeaders: true}),
 			},
 			RequestHeadersTimeout:     secs(5),
+			HttpProtocolOptions:       &corev3.Http1ProtocolOptions{AcceptHttp_10: true, DefaultHostForHttp_10: "f12"}, // HAProxy asks like this, without a Host header, unless told otherwise
 			CommonHttpProtocolOptions: &corev3.HttpProtocolOptions{IdleTimeout: secs(60)},
 		})}}}}
 }

@@ -27,6 +27,7 @@ type Options struct {
 	HealthPort int              // 0 turns it off
 	Blocklist  string           // see package blocklist
 	Roots      string           // see package roots
+	HealthLog  string           // see engine.HealthLog
 	WAF        waf.Installation // at the start; UseRules changes it
 	Requests   bool             // hosts report each request; at the start, UseRequests changes it
 }

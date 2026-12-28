@@ -4,8 +4,10 @@ package crowdsec
 
 import (
 	"context"
+	"net/netip"
 	"sync"
 	"time"
+	"unique"
 
 	"github.com/roobir/f12/internal/blocklist"
 )
@@ -29,13 +31,15 @@ type Service struct {
 	// Only Run uses these.
 	current *Server
 	entries map[int64]entry // by the ID of the decision
-	fullAt  time.Time       // zero asks for everything next time
-	off     bool            // and everyone knows
+	sorted  blocklist.Sorted
+	fullAt  time.Time // zero asks for everything next time
+	off     bool      // and everyone knows
 
-	mu     sync.Mutex
-	status Status
-	failed time.Time // since when
-	empty  time.Time // since when it answers without any address; zero while it has some
+	mu      sync.Mutex
+	status  Status
+	reasons map[netip.Prefix]known // see why.go
+	failed  time.Time              // since when
+	empty   time.Time              // since when it answers without any address; zero while it has some
 }
 
 // New creates a service. It publishes nothing until it knows better than those who already have a
@@ -95,20 +99,12 @@ func (s *Service) step(ctx context.Context) {
 		s.fullAt = now
 	}
 	if s.take(got, all, now) {
-		s.publish(s.list())
+		s.remember()
+		all := s.list()
+		s.sorted = all.Sorted()
+		s.publish(all)
 	}
 	s.note(nil)
-}
-
-// turnOff forgets everything, once.
-func (s *Service) turnOff() {
-	if s.off {
-		return
-	}
-	s.off, s.current = true, nil
-	clear(s.entries)
-	s.publish(blocklist.List{})
-	s.set(func(st *Status) { *st, s.empty = Status{}, time.Time{} })
 }
 
 // take applies the news and reports whether it changed anything.
@@ -134,7 +130,7 @@ func (s *Service) take(n *news, all bool, now time.Time) (changed bool) {
 	for _, d := range n.New {
 		if network, until, ok := d.block(now); ok && until > now.Unix() && !gone[d.ID] {
 			if e, known := s.entries[d.ID]; !known || until > e.until+rounding {
-				s.entries[d.ID], changed = entry{network, until}, true
+				s.entries[d.ID], changed = entry{network, until, unique.Make(Reason{short(d.Origin), short(d.Scenario)})}, true
 			}
 		}
 	}

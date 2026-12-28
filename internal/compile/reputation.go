@@ -15,12 +15,13 @@ import (
 	hcmv3 "github.com/envoyproxy/go-control-plane/envoy/extensions/filters/network/http_connection_manager/v3"
 	"google.golang.org/protobuf/types/known/anypb"
 
+	"github.com/roobir/f12/internal/access"
 	"github.com/roobir/f12/internal/model"
 )
 
 const (
 	listedHeader = "x-f12-listed" // sanitize and the filter itself remove what visitors send
-	listedStats  = "listed."
+	listedStats  = access.NotePrefix
 )
 
 // reputationFilters exist only while CrowdSec is on. An older host does not have the file, and would

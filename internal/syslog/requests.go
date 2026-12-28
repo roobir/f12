@@ -4,6 +4,7 @@ package syslog
 
 import (
 	"maps"
+	"slices"
 	"strings"
 
 	"github.com/roobir/f12/internal/access"
@@ -24,13 +25,17 @@ func (s *Service) drain() {
 }
 
 func (s *Service) requests(settings Settings) error {
-	if !settings.Requests {
+	if !settings.Requests && !settings.Attacks {
 		s.drain()
 		return nil
 	}
 	for node, b := range s.buffers() {
 		found, dropped := b.Take(batch)
-		s.count(0, dropped)
+		if settings.Requests {
+			s.count(0, dropped)
+		} else {
+			found = onePerVisitor(found)
+		}
 		for i, r := range found {
 			if err := s.send(request(r, s.siteAt(r.Host), node)); err != nil {
 				s.count(0, int64(len(found)-i))
@@ -39,6 +44,19 @@ func (s *Service) requests(settings Settings) error {
 		}
 	}
 	return nil
+}
+
+// onePerVisitor keeps the first request of each listed address to each host in this round, as those that CrowdSec
+// keeps out can send many. Without the export of all requests, Envoy reports no others.
+func onePerVisitor(all []access.Request) []access.Request {
+	type visit struct{ client, host string }
+	seen := map[visit]bool{}
+	return slices.DeleteFunc(all, func(r access.Request) bool {
+		v := visit{r.Client, r.Host}
+		again := seen[v]
+		seen[v] = true
+		return again || r.Listed == ""
+	})
 }
 
 func (s *Service) siteName(id string) string {

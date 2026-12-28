@@ -61,6 +61,9 @@ func (e *Engine) AdminSocket() string { return AdminSocket(e.opt.RunDir) }
 // AdminSocket is the admin socket path for a run directory.
 func AdminSocket(runDir string) string { return filepath.Join(runDir, "envoy-admin.sock") }
 
+// HealthLog is where Envoy writes why servers fail their health check. Package live reads it and keeps it short.
+func HealthLog(runDir string) string { return filepath.Join(runDir, "health.log") }
+
 // Run keeps Envoy running until ctx ends, then drains and stops it.
 func (e *Engine) Run(ctx context.Context) error {
 	retry := firstRetry

@@ -9,7 +9,7 @@ import { Card, Loading } from "./layout";
 import { State } from "./state";
 import { Button } from "./ui/button";
 import { Switch } from "./ui/controls";
-import { LastUpdate, UpdateOffer } from "./update-offer";
+import { LastUpdate, UpdateOffer, useInstall } from "./update-offer";
 
 export function Updates() {
   const { data: status, error } = useStatus();
@@ -17,6 +17,7 @@ export function Updates() {
   const [checking, setChecking] = useState(false);
   const admin = useAllowed("admin");
   const asked = useOffer(checking);
+  const install = useInstall(); // here, as the offer goes away while F12 looks again
   const look = useAction((on: boolean) => call("PUT", "update/look", { on }));
   if (!status) return error ? <Failure error={error} /> : <Loading />;
   const { launcher, version } = status;
@@ -39,13 +40,17 @@ export function Updates() {
       {launcher?.updatesOff && <p className="mt-2 text-muted">{launcher.updatesOff}</p>}
       {operator && launcher && !launcher.updatesOff && (
         <div className="mt-4 grid gap-3">
-          <div>
-            <Button disabled={asked.isFetching} onClick={() => (checking ? asked.refetch() : setChecking(true))}>
-              {asked.isFetching ? "Checking..." : "Check for updates"}
-            </Button>
-          </div>
-          <Failure error={asked.error} />
-          {offer && !asked.isFetching && <UpdateOffer offer={offer} running={version} />}
+          {!install.begun && (
+            <div>
+              <Button disabled={asked.isFetching} onClick={() => (checking ? asked.refetch() : setChecking(true))}>
+                {asked.isFetching ? "Checking..." : "Check for updates"}
+              </Button>
+            </div>
+          )}
+          {!install.begun && <Failure error={asked.error} />}
+          {offer && (install.begun || !asked.isFetching) && (
+            <UpdateOffer offer={offer} running={version} install={install} />
+          )}
           {offer && <p className="text-[13px] text-muted">Last looked {when(offer.checkedAt)}.</p>}
         </div>
       )}

@@ -72,6 +72,23 @@ end
   then shows `SCRIPT_FAILED`, and the container log names the script and the line.
 - A trial has no request body. `h:body()` and similar calls only work with real traffic.
 
+## Host rewrites
+
+A rewrite shows the app another hostname than the visitor used, and changes redirects and cookies back. A rewrite with a wildcard, such as
+`*.example.com` to `*.internal.example`, does that for every name below it. So if the app sends visitors to another app below
+`internal.example`, that redirect is changed as well, and F12 needs a site for its new name.
+
+## Health checks
+
+A monitor asks every server of a pool regularly. **Try it now** on its page asks once and shows the answer, before visitors depend on it.
+
+- An empty Host header asks for the name of the first site that uses the pool, after its host rewrite. Without such a site it is the
+  address of the server.
+- Choose a page that answers without a sign-in and says whether the app works, such as `/status.php` of Nextcloud. A check that only
+  connects notices a server that is off, but not an app that only gives errors.
+- When a check fails, the pool, the site and the event log say why. The reason can arrive ten seconds after the failure.
+- With several hosts, each one asks on its own. If only one cannot reach a server, F12 names it: often a firewall is in between.
+
 ## Health and events
 
 The dashboard shows processor, memory and disk, whether F12 can save, and what needs attention. **Operations > Event log** keeps

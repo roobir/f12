@@ -9,7 +9,13 @@ export type Exclusion = {
   path?: string;
   note?: string;
 };
-export type SiteWAF = { mode: "" | "learn" | "block"; profileId?: string; exclusions?: Exclusion[] };
+export type SiteWAF = {
+  mode: "" | "learn" | "block";
+  profileId?: string;
+  exclusions?: Exclusion[];
+  /** Apps whose normal requests look like attacks. */
+  app?: "webdav" | "git";
+};
 
 export type WAFProfile = {
   id: string;

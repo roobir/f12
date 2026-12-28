@@ -64,7 +64,7 @@ func Run(ctx context.Context, s model.Site, p model.WAFProfile, f waf.Filter, o 
 	start := time.Now()
 	out := &Result{Rules: f.Rules.Version, Level: p.Paranoia, Threshold: p.Threshold, BodyKB: p.BodyKB, Mode: s.WAF.Mode}
 	f.Socket, f.Trial, s.WAF.Mode = "", false, model.WAFBlock // only Envoy reports
-	cases, host := Cases(), hostOf(s)
+	cases, host := CasesFor(s.WAF.App), hostOf(s)
 	with, err := ask(ctx, s, p, f, host, cases)
 	if err != nil {
 		return nil, err

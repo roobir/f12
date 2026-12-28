@@ -57,6 +57,13 @@ func (s *Store) prepare(ctx context.Context, dir string) error {
 	if err := s.migrate(ctx, dir, migrations()); err != nil {
 		return err
 	}
+	if s.db.postgres { // SQLite has a file of its own for this, see openEvents
+		for _, q := range []string{listedSchema, listedIndex} {
+			if _, err := s.db.ExecContext(ctx, q); err != nil {
+				return err
+			}
+		}
+	}
 	return s.checkKey(ctx)
 }
 

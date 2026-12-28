@@ -8,7 +8,6 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
-	"maps"
 	"net/netip"
 	"slices"
 	"strconv"
@@ -25,27 +24,49 @@ type List map[netip.Prefix]int64
 // Add blocks a range. The longest block of a range counts.
 func (l List) Add(p netip.Prefix, until int64) { l[p] = max(l[p], until) }
 
+// block is one entry of a list.
+type block struct {
+	network netip.Prefix
+	until   int64
+}
+
+// Sorted is a list in the order that Ranges needs. Sorting is the slow part, and F12 looks at the list all the time,
+// so whoever keeps a list keeps this as well.
+type Sorted []block
+
+// Sorted sorts the list.
+func (l List) Sorted() Sorted {
+	out := make(Sorted, 0, len(l))
+	for p, until := range l {
+		out = append(out, block{p, until})
+	}
+	slices.SortFunc(out, func(a, b block) int { return a.network.Compare(b.network) })
+	return out
+}
+
 // Ranges returns what is blocked now: sorted, and without ranges that lie inside another one.
-func (l List) Ranges(now time.Time) []netip.Prefix {
-	out := []netip.Prefix{}
-	for _, p := range slices.SortedFunc(maps.Keys(l), netip.Prefix.Compare) {
-		if l[p] <= now.Unix() {
+func (s Sorted) Ranges(now time.Time) []netip.Prefix {
+	out := make([]netip.Prefix, 0, len(s))
+	for _, b := range s {
+		if b.until <= now.Unix() {
 			continue
 		}
 		// A range sorts right before everything inside it.
-		if n := len(out); n > 0 && out[n-1].Contains(p.Addr()) {
+		if n := len(out); n > 0 && out[n-1].Contains(b.network.Addr()) {
 			continue
 		}
-		out = append(out, p)
+		out = append(out, b.network)
 	}
 	return out
 }
 
 // Encode writes one range with its end per line. Equal lists give equal bytes.
-func (l List) Encode() []byte {
+func (l List) Encode() []byte { return l.Sorted().encode() }
+
+func (s Sorted) encode() []byte {
 	var out bytes.Buffer
-	for _, p := range slices.SortedFunc(maps.Keys(l), netip.Prefix.Compare) {
-		fmt.Fprintf(&out, "%s %d\n", p, l[p])
+	for _, b := range s {
+		fmt.Fprintf(&out, "%s %d\n", b.network, b.until)
 	}
 	return out.Bytes()
 }

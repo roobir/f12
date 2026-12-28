@@ -26,6 +26,17 @@ const about: Record<Mode, string> = {
   "": "F12 does not look for attacks on this site.",
 };
 
+const apps = [
+  ["", "Another app"],
+  ["webdav", "Nextcloud or WebDAV"],
+  ["git", "Git: Forgejo, Gitea, GitLab"],
+] as const;
+const aboutApp = {
+  "": "Choose Nextcloud or Git if the site is one: their normal requests look like attacks.",
+  webdav: "Allows synchronising. Files that people store are not searched for attacks, everything else is.",
+  git: "Allows push and pull. The code that they carry is not searched for attacks, everything else is.",
+};
+
 export function FilterMode({ mode, onChange }: { mode: Mode; onChange: (mode: Mode) => void }) {
   const missing = useStatus().data?.attackFilter === false;
   return (
@@ -69,6 +80,18 @@ export function SiteFilter({ site: { id, waf }, profiles, change }: Props) {
             />
           )}
         </Field>
+        {waf.mode !== "" && (
+          <Field label="App" name="wafApp" help={aboutApp[waf.app ?? ""]}>
+            {(c) => (
+              <Select
+                {...c}
+                options={apps}
+                value={waf.app ?? ""}
+                onChange={(app) => set({ app: (app || undefined) as SiteWAF["app"] })}
+              />
+            )}
+          </Field>
+        )}
       </div>
       {auditor && waf.mode === "learn" && (
         <p className="mt-4">

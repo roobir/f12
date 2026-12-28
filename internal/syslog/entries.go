@@ -72,7 +72,13 @@ func request(r access.Request, site, node string) message {
 	if r.Status >= 500 {
 		severity = warning
 	}
+	crowdSec := ""
+	if r.Listed != "" {
+		if crowdSec = "watched"; r.Blocked {
+			crowdSec = "blocked"
+		}
+	}
 	return message{at: time.UnixMilli(r.At), severity: severity, kind: kindRequest, id: "REQUEST", text: fmt.Sprintf("%s %s %s%s %d", r.Client, r.Method, r.Host, r.Path, r.Status), fields: []field{
 		{"ip", r.Client}, {"site", site}, {"hostname", r.Host}, {"method", r.Method}, {"path", r.Path}, {"status", r.Status}, {"bytes", r.Bytes},
-		{"millis", r.Millis}, {"user_agent", r.Agent}, {"reason", r.Reason}, {"support_id", r.Request}, {"node", node}}}
+		{"millis", r.Millis}, {"user_agent", r.Agent}, {"reason", r.Reason}, {"crowdsec", crowdSec}, {"support_id", r.Request}, {"node", node}}}
 }

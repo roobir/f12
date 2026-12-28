@@ -11,6 +11,8 @@ type Site struct {
 	Millis    float64 `json:"millis"`           // median time to answer
 	// Failing says that the last requests all ended with 502, 503 or 504, so nothing behind F12 answers.
 	Failing bool `json:"failing,omitempty"`
+	// FailedAt is when the last of them failed, in milliseconds by the clock of the host.
+	FailedAt int64 `json:"failedAt,omitempty"`
 }
 
 // Share is what one host carries of a site.
@@ -36,6 +38,11 @@ type Member struct {
 	Address string `json:"address"`
 	State   string `json:"state"`
 	Active  int    `json:"active"` // requests in progress
+	// Fault is set while the server fails its health check. Problem says the same in words.
+	Fault   *Fault `json:"fault,omitempty"`
+	Problem string `json:"problem,omitempty"`
+	// FailedOn are the hosts that cannot use the server, if others can. An empty name is the control host.
+	FailedOn []string `json:"failedOn,omitempty"`
 }
 
 // Sample is one moment.

@@ -45,3 +45,44 @@ test("a key for another address does not count as stored", async () => {
   screen.getByText("F12 never shows it again.");
   expect(screen.getByRole<HTMLButtonElement>("button", { name: "Test connection" }).disabled).toBe(true);
 });
+
+test("whom CrowdSec keeps out, and letting one in", async () => {
+  const on = { ...status, on: true, connected: true, addresses: 9 };
+  const crowdSec = { mode: "watch", url: "http://crowdsec:8080", neverBlock: ["10.0.0.0/8"] };
+  const visitor = {
+    site: "gone",
+    client: "192.0.2.1",
+    blocked: 0,
+    watched: 41,
+    first: 1_798_000_000_000,
+    last: 1_798_000_100_000,
+    network: "192.0.2.0/24",
+    origin: "CAPI",
+    scenario: "crowdsecurity/http-probing",
+  };
+  const now = { listed: true, allowed: false, network: "192.0.2.0/24", until: 1_798_100_000, origin: "", scenario: "" };
+  const sent = open("/crowdsec", {
+    "GET crowdsec": { body: on },
+    "GET draft": { body: [{ kind: "settings", id: "settings", version: 4, body: { ...settings, crowdSec } }] },
+    "GET crowdsec/counts": { body: { addresses: 1, sites: [{ site: "gone", blocked: 0, watched: 41 }] } },
+    "GET crowdsec/visitors?": { body: [visitor] },
+    "GET crowdsec/requests?site=gone&address=192.0.2.1": {
+      body: [{ at: 1_798_000_100_000, request: "x", host: "a.test", method: "GET", path: "/.env", blocked: false }],
+    },
+    "GET crowdsec/address?address=192.0.2.1": { body: now },
+    "GET crowdsec/address?address=192.0.2.9": { body: { ...now, listed: false } },
+    "PUT draft": { body: [] },
+  });
+  await screen.findByText("would have been blocked");
+  fireEvent.click(await screen.findByText("Community list: scans websites"));
+  await screen.findByText("GET a.test/.env");
+  expect(screen.getByText("The last 1 of 41 requests")).toBeTruthy();
+  type("Is this address listed?", "192.0.2.9");
+  fireEvent.click(screen.getByRole("button", { name: "Look it up" }));
+  await screen.findByText("No, 192.0.2.9 is not listed. CrowdSec lets it in.");
+  fireEvent.click(screen.getByRole("button", { name: "Never block this address" }));
+  await waitFor(() => expect(sent).toHaveLength(1));
+  expect(sent[0]?.body).toMatchObject([
+    { version: 4, body: { ...settings, crowdSec: { neverBlock: ["10.0.0.0/8", "192.0.2.1/32"] } } },
+  ]);
+});

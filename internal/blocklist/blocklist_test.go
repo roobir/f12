@@ -23,12 +23,12 @@ func TestRangesDoNotOverlap(t *testing.T) {
 	l := list(now, "198.51.100.7/32", "198.51.100.0/24", "203.0.113.9/32", "2001:db8::1/128", "2001:db8::/32", "192.0.2.1/32", "198.51.101.1/32")
 	l.Add(netip.MustParsePrefix("192.0.2.2/32"), now.Unix())
 	want := "[192.0.2.1/32 198.51.100.0/24 198.51.101.1/32 203.0.113.9/32 2001:db8::/32]"
-	if got := l.Ranges(now); strings.Join(asText(got), " ") != strings.Trim(want, "[]") {
+	if got := l.Sorted().Ranges(now); strings.Join(asText(got), " ") != strings.Trim(want, "[]") {
 		t.Errorf("got %v, want %s", got, want)
 	}
 	// The address outlives the network around it.
 	l.Add(netip.MustParsePrefix("198.51.100.7/32"), now.Add(2*time.Hour).Unix())
-	if got := l.Ranges(now.Add(90 * time.Minute)); len(got) != 1 || got[0].String() != "198.51.100.7/32" {
+	if got := l.Sorted().Ranges(now.Add(90 * time.Minute)); len(got) != 1 || got[0].String() != "198.51.100.7/32" {
 		t.Errorf("later: %v", got)
 	}
 }

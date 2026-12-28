@@ -64,6 +64,9 @@ func (h host) member() (Member, error) {
 		return Member{}, err
 	}
 	m := Member{Host: h.Hostname, Address: netip.AddrPortFrom(ip, h.Address.Socket.Port).String(), State: Healthy}
+	if h.Health.Active {
+		m.Fault = &Fault{}
+	}
 	switch {
 	case h.Health.EDS == "DRAINING":
 		m.State = Draining
