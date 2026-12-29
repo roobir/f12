@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/roobir/f12/internal/model"
+	"github.com/roobir/f12/internal/patch"
 )
 
 // exclude makes one exception. It has to come before the rules it affects.
@@ -17,7 +18,7 @@ func exclude(id int, e model.Exclusion) string {
 		operator := map[string]string{"exact": "@streq", "prefix": "@beginsWith"}[e.PathKind]
 		match = fmt.Sprintf(`SecRule REQUEST_FILENAME "%s %s" "`, operator, e.Path)
 	}
-	action := fmt.Sprintf("ctl:ruleRemoveById=%d", e.RuleID)
+	action := exceptionFor(e.RuleID)
 	if e.Target != "" {
 		removed := []string{}
 		for _, t := range sameThing(e) {
@@ -42,4 +43,13 @@ func sameThing(e model.Exclusion) []string {
 		}
 	}
 	return []string{e.Target}
+}
+
+// exceptionFor switches a rule off. A patch can have several rules for one flaw.
+func exceptionFor(rule int) string {
+	if patch.IsRule(rule) {
+		first, last := patch.RuleIDs(rule)
+		return fmt.Sprintf("ctl:ruleRemoveById=%d-%d", first, last)
+	}
+	return fmt.Sprintf("ctl:ruleRemoveById=%d", rule)
 }

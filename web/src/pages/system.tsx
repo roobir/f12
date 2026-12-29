@@ -3,6 +3,7 @@ import { useState } from "react";
 import { Link } from "wouter";
 import { call } from "@/api/client";
 import { useAction, useMe, useStatus } from "@/api/queries";
+import { BaseSystem } from "@/components/base-system";
 import { Failure } from "@/components/form";
 import { HostVersions } from "@/components/host-versions";
 import { Card, Loading, Page } from "@/components/layout";
@@ -22,6 +23,7 @@ export const System = () => (
       <div className="grid content-start gap-5">
         <Engine />
         <HostVersions />
+        <BaseSystem />
       </div>
     </div>
     <TrafficSettings />

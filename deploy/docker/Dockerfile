@@ -73,7 +73,7 @@ COPY --from=build /out/f12-launcher /bin/f12
 COPY --from=build /out/f12 /lib/f12
 COPY --from=filter /out/modules /modules
 COPY --from=filter /out/crs /crs
-COPY deploy/lxc/install.sh deploy/lxc/share.sh deploy/lxc/check-health deploy/lxc/f12 deploy/lxc/f12.service deploy/lxc/f12-ports.service deploy/lxc/ports.nft LICENSE THIRD_PARTY_NOTICES.txt /
+COPY deploy/lxc/install.sh deploy/lxc/harden.sh deploy/lxc/share.sh deploy/lxc/check-health deploy/lxc/f12 deploy/lxc/f12.service deploy/lxc/f12-ports.service deploy/lxc/f12-base.socket deploy/lxc/f12-base.service deploy/lxc/f12-base-nightly.service deploy/lxc/f12-base-nightly.timer deploy/lxc/ports.nft LICENSE THIRD_PARTY_NOTICES.txt /
 COPY --from=build /out/VERSION /out/ENGINE /
 
 # The same programs as aio; the mode decides which of them run.

@@ -3,7 +3,7 @@ import { useState } from "react";
 import type { Exclusion, Stored } from "@/api/model";
 import { saveDraft, useAction } from "@/api/queries";
 import type { Attack, AttackRule } from "@/api/types";
-import { describeExclusion, describeTarget, withExclusion } from "@/lib/attacks";
+import { describeExclusion, describeTarget, isPatch, withExclusion } from "@/lib/attacks";
 import { when } from "@/lib/utils";
 import { Field, Form } from "./form";
 import { Button } from "./ui/button";
@@ -14,7 +14,7 @@ type Props = { event: Attack; rule: AttackRule; site: Stored<"sites">; onClose: 
 
 export function AllowDialog({ event, rule, site, onClose }: Props) {
   const [everywhere, setEverywhere] = useState("");
-  const [whole, setWhole] = useState(rule.target ? "" : "whole");
+  const [whole, setWhole] = useState(rule.target && !isPatch(rule.id) ? "" : "whole");
   const saving = useAction(saveDraft);
   const exclusion: Exclusion = {
     ruleId: rule.id,
@@ -45,7 +45,7 @@ export function AllowDialog({ event, rule, site, onClose }: Props) {
             />
           )}
         </Field>
-        {rule.target && (
+        {rule.target && !isPatch(rule.id) && (
           <Field label="What">
             {(c) => (
               <Select

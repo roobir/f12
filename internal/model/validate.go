@@ -5,8 +5,6 @@ package model
 
 import (
 	"fmt"
-	"net/netip"
-	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -76,6 +74,14 @@ func (c *Config) Validate() error {
 		profiles[w.ID] = true
 		w.validate(checker{"waf", w.ID, w.Name, &out})
 	}
+	apps := map[string]bool{}
+	for _, a := range BuiltInApps() {
+		apps[a.ID] = true
+	}
+	for _, a := range c.Apps {
+		apps[a.ID] = true
+		a.validate(checker{"apps", a.ID, a.Name, &out})
+	}
 	scripts := map[string]bool{}
 	for _, s := range c.Scripts {
 		scripts[s.ID] = true
@@ -92,7 +98,7 @@ func (c *Config) Validate() error {
 		k.check(pools[s.PoolID], "poolId", "choose a pool")
 		k.check(s.RewriteID == "" || rewrites[s.RewriteID], "rewriteId", "the rewrite profile no longer exists")
 		k.check(s.TLSID == "" || tls[s.TLSID], "tlsId", "the TLS profile no longer exists")
-		s.WAF.validate(k, s.Kind, profiles)
+		s.WAF.validate(k, s.Kind, profiles, apps)
 		s.SignIn.validate(k, s.Kind, providers)
 		s.validateScripts(k, scripts)
 		s.validate(k, pools, hosts, ports)
@@ -102,6 +108,7 @@ func (c *Config) Validate() error {
 	k.check(c.Settings.TryForSecs >= 0 && c.Settings.TryForSecs <= 60, "tryForSecs", "choose 0-60 seconds")
 	checkCIDRs(k, "trustedProxies", c.Settings.TrustedProxies)
 	c.Settings.CrowdSec.validate(k)
+	c.Settings.Patches.validate(k)
 	if len(out) > 0 {
 		return out
 	}
@@ -136,12 +143,3 @@ func (s Site) validate(k checker, pools map[string]bool, hosts, ports taken) {
 		r.validate(k, fmt.Sprintf("rules.%d", i), pools)
 	}
 }
-
-func checkCIDRs(k checker, field string, cidrs []string) {
-	for _, c := range cidrs {
-		_, err := netip.ParsePrefix(c)
-		k.check(err == nil, field, "%q is not a network such as 192.168.0.0/16", c)
-	}
-}
-
-func compiles(expr string) bool { _, err := regexp.Compile(expr); return err == nil }

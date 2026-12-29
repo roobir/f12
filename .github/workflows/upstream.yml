@@ -1,4 +1,4 @@
-# upstream: looks every day for new versions of Envoy, Coraza and the Core Rule Set. When it fails, GitHub sends a mail.
+# upstream: looks every day for new versions of Envoy, Coraza, the Core Rule Set and the base images. When it fails, GitHub sends a mail.
 name: upstream
 on:
   schedule:
@@ -17,3 +17,5 @@ jobs:
       - run: node scripts/check-upstream.mjs
         env:
           GITHUB_TOKEN: ${{ github.token }}
+      - if: always() # one that failed does not hide the other
+        run: node scripts/pin-images.mjs

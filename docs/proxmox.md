@@ -25,8 +25,31 @@ on request everything else, such as a VLAN, or a fixed address with its DNS serv
 that is signed with the release key.
 
 - **Updates of F12** work from the interface, as in Docker. For a new Envoy, run the script with `update ID`; it interrupts
-  traffic for a moment, and goes back if the new version does not start. **Updates of Debian** are yours: `apt full-upgrade`.
+  traffic for a moment, and goes back if the new version does not start.
+- **Updates of Debian** are under **System** in F12, see below.
 - In the container, `f12 reset-password NAME` and the other commands work as root. The log is `journalctl -u f12`.
 - **Settings** are in `/etc/f12/f12.env`, the data to back up in `/var/lib/f12`. A Proxmox backup of the container has both, and the
   encryption key too.
 - F12 listens on 8080 and 8443 like in every other setup; `f12-ports.service` leads ports 80 and 443 there.
+
+## Updates of Debian
+
+**System > Base system** shows which updates wait on each host and which of them are security fixes. Open a host for a window that installs them, with the
+progress and what the system says. Sites keep working; a service that still runs on replaced files is started again, and if only a restart
+of the container helps, the page says so and offers it.
+
+Security fixes install themselves every night in containers made with 0.1.5 or later. For older ones, turn it on there. Everything else waits for you.
+
+A container from before 0.1.5 needs `update ID` once, as F12 itself has no rights to change the system: a small helper of root does it,
+which only knows the commands look, install, restart, and nightly fixes on or off. F12 cannot give it anything else.
+
+With Docker or Kubernetes there is nothing to update inside: a new version of the image replaces all of it.
+
+## What is in the container
+
+The Debian template of Proxmox is a general system. The script removes what F12 does not need, such as the SSH and mail servers, Python and
+programs that run with the rights of root: about 120 of 250 packages stay, and only the ports of F12 are open. A shell stays for `apt` and
+`pct enter`, but the F12 service cannot start it, nor any program besides its own.
+
+`f12-lxc.sh harden ID` does the same with a container from before 0.1.5. **It also removes programs that you installed there**, so make a
+backup first. The images for Docker have no shell and no package manager at all.

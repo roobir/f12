@@ -131,4 +131,5 @@ func (d *Diary) compare(ctx context.Context, was, now *picture) {
 	}
 }
 
-var filterWords = map[string]string{model.WAFBlock: "blocks attacks now", model.WAFLearn: "is learning now: attacks are reported, not blocked", "": "has no attack filter any more"}
+var filterWords = map[string]string{model.WAFBlock: "blocks attacks now", model.WAFLearn: "is learning now: attacks are reported, not blocked", model.WAFPatches: "uses only virtual patches now",
+	"": "has no attack filter any more"}

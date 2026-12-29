@@ -5,6 +5,41 @@ the versions follow [SemVer](https://semver.org).
 
 ## [Unreleased]
 
+## [0.1.5] - 2026-12-29
+
+**Virtual patches against known vulnerabilities, apps of your own, and updates of Debian.** Install it from **System > Check for updates**,
+without interrupting traffic. Update the other hosts too, under **System > Versions of the hosts**. On Proxmox, run `f12-lxc.sh update ID`
+once per container as well, so that F12 can look after Debian there; that interrupts traffic for a moment.
+
+### Added
+- **Virtual patches:** 235 known attacks, 230 of them on a vulnerability with a CVE number, in WordPress, Confluence, network devices, home
+  apps, AI servers and more. Each one watches, blocks or is off, and shows how often it matched. All of them only watch until you
+  choose. New ones arrive without an update of F12. Most come from the CrowdSec hub; CrowdSec itself is not needed
+- **Protection > Apps:** nine more apps besides Nextcloud and Git, among them WordPress, Grafana, Home Assistant, Proxmox, n8n and AI
+  chats. Add your own, or copy a built-in one and change it
+- **System > Base system:** which updates Debian has on each host, with security fixes marked. Install them in a window that shows the
+  progress, or let security fixes install themselves every night. The event log says when some are waiting (`SYSTEM_UPDATES`)
+- **Virtual patches** on the page of a site: block, watch or off there, whatever they do on all other sites
+- `f12-lxc.sh harden ID` removes from an older Proxmox container what F12 does not need. It also removes programs that you installed there
+
+### Changed
+- New Proxmox containers have no SSH server, mail server or Python any more: 118 instead of 249 packages, and only the ports of F12 are open.
+  They install security fixes every night. `pct enter ID` on the Proxmox host still opens a shell
+- In a Proxmox container, the F12 service cannot start a shell or any other program, and can do less in the system
+- Wrong passwords count per network (/64) with IPv6. One line has countless addresses, each with attempts of its own until now
+
+### Fixed
+- **A rule that denies a path, admits only some networks or limits requests could be avoided** with another spelling that many apps read as the
+  same, such as `//admin`, `/admin%2Fusers`, `/;/admin` or `/Admin`. Update if you protect a path in this way. Rules with a regular expression
+  do what they say, as before, so check those yourself
+- **The attack filter did not read bodies that call themselves plain text** (`text/plain`) or lines of JSON
+  (`application/x-ndjson`). An attack in JSON passed that way, and some apps read it all the same. Text about code can now be blocked like in a
+  form, and text with more than 1000 `&` too. If a site gets such text, look under **Attacks** after the update
+- Visitors could send `Forwarded`, `Remote-User`, `X-Original-URL` and similar headers, in which some apps believe a proxy. F12 removes them now
+  on every site. If an app needs one, set it in a rule or a script. **Another proxy in front of F12 that signs people in** cannot pass on
+  their names in such headers any more
+- F12 only saw the latest 100 releases, so many releases of rules could have hidden a new version
+
 ## [0.1.4] - 2026-12-28
 
 **Health checks that explain themselves, a filter that knows Nextcloud and Git, and whom CrowdSec kept out.** Install it from

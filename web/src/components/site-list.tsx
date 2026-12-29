@@ -20,7 +20,7 @@ const columns = [
   ["Requests/s", "text-right"],
   ["Last minutes", wide],
 ] as const;
-const filters = { "": "Off", learn: "Learning", block: "Blocking" };
+const filters = { "": "Off", learn: "Learning", block: "Blocking", patches: "Virtual patches" };
 
 export function SiteList({ sites, draft }: { sites: Stored<"sites">[]; draft: Draft }) {
   const live = useLive();

@@ -11,8 +11,8 @@ export FAKE PATH="$FAKE/bin:$PATH"
 [ ! -e /opt/f12 ] && [ ! -e /var/lib/f12 ] || { echo "F12 is installed here already" >&2; exit 1; }
 
 clean() {
-	systemctl disable --quiet --now f12 f12-ports 2>/dev/null || true
-	rm -rf /opt/f12 /etc/f12 /var/lib/f12 /usr/local/bin/f12 /etc/systemd/system/f12.service /etc/systemd/system/f12-ports.service
+	systemctl disable --quiet --now f12 f12-ports f12-base.socket f12-base f12-base-nightly.timer 2>/dev/null || true
+	rm -rf /opt/f12 /etc/f12 /var/lib/f12 /var/lib/f12-base /usr/local/bin/f12 /etc/systemd/system/f12.service /etc/systemd/system/f12-ports.service /etc/systemd/system/f12-base*
 	systemctl daemon-reload
 	userdel f12 2>/dev/null || true
 }
@@ -81,6 +81,11 @@ pass "ports 80 and 443 answer here and from another machine"
 [ "$(awk '/CapEff/ { print $2 }' "/proc/$(pgrep -x envoy | head -1)/status")" = 0000000000000000 ] || wrong "Envoy has rights"
 [ "$(f12 version | head -1 | grep -c "$(cat VERSION)")" = 1 ] || wrong "f12 version says $(f12 version)"
 pass "no rights, and the f12 command works"
+as_f12() { setpriv --reuid "$1" --regid "$1" --clear-groups "$real_curl" -fsS --unix-socket /run/f12-base.sock "http://base/$2" 2>&1; }
+grep -q '"automatic":true' <<<"$(as_f12 f12 status)" || wrong "the helper of the system says $(as_f12 f12 status)"
+if as_f12 nobody status >/dev/null; then wrong "everybody can use the helper of the system"; fi
+if nsenter -t "$(pgrep -x envoy | head -1)" -m setpriv --reuid f12 --regid f12 --clear-groups /bin/sh -c true 2>/dev/null; then wrong "F12 can start a shell"; fi
+pass "only F12 can ask for updates of the system, and it cannot start a shell"
 
 # Stands in for Keepalived, and writes down which version it finds when it is reloaded.
 printf '%s\n' '[Service]' 'ExecStart=/bin/sleep infinity' "ExecReload=/bin/sh -c 'readlink /opt/f12/current >/run/f12-reloaded'" >/etc/systemd/system/keepalived.service

@@ -1,0 +1,8 @@
+[Unit]
+Description=Nightly look for updates of the system below F12
+Requires=f12-base.socket
+After=f12-base.socket
+
+[Service]
+Type=oneshot
+ExecStart=/opt/f12/current/bin/f12-launcher base nightly

@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/roobir/f12/internal/base"
 	"github.com/roobir/f12/internal/link"
 	"github.com/roobir/f12/internal/live"
 	"github.com/roobir/f12/internal/store"
@@ -39,6 +40,8 @@ type View struct {
 	// Update says how the host gets the version of this control host; empty when it has it.
 	Update        string `json:"update,omitempty"`
 	UpdateProblem string `json:"updateProblem,omitempty"`
+	// Base is the state of the system below F12. The page that shows it asks on its own: it can be long.
+	Base *base.Status `json:"-"`
 }
 
 // Link is the connection of a host to this control host.
@@ -77,7 +80,7 @@ func (s *Service) List(ctx context.Context) ([]View, error) {
 		if st := s.state[h.ID]; st != nil {
 			v.Online, v.Address = st.online(), st.address
 			if r := st.report; r != nil {
-				v.Started = r.Started
+				v.Started, v.Base = r.Started, r.Base
 				v.Version, v.Engine, v.EngineUp, v.LastSeen = r.Version, r.Engine, v.Online && r.EngineUp, st.at.Unix()
 				if v.Online {
 					v.Away, v.Shared = r.Standby, r.Shared

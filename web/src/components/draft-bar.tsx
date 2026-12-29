@@ -20,6 +20,7 @@ const kinds: Record<string, string> = {
   tls: "TLS profile",
   waf: "Filter profile",
   scripts: "Script",
+  apps: "App",
   identity: "Sign-in provider",
   settings: "Settings",
 };

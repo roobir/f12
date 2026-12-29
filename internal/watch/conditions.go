@@ -7,6 +7,7 @@ import (
 	"slices"
 	"time"
 
+	"github.com/roobir/f12/internal/base"
 	"github.com/roobir/f12/internal/hosts"
 	"github.com/roobir/f12/internal/live"
 	"github.com/roobir/f12/internal/machine"
@@ -34,6 +35,7 @@ const (
 	MemoryHigh     = "MEMORY_HIGH"
 	CPUHigh        = "CPU_HIGH"
 	DatabaseFailed = "DATABASE_FAILED"
+	SystemUpdates  = "SYSTEM_UPDATES"
 )
 
 const (
@@ -61,6 +63,7 @@ type view struct {
 	crowdsec, syslog string              // why there is no contact
 	noAddresses      bool                // from CrowdSec, for a day
 	health           machine.Health
+	base             *base.Status // of this host
 	saving           error
 }
 
@@ -75,8 +78,10 @@ func (v view) conditions() (found []Condition, blind []string) {
 		}
 	}
 	v.fleet(add)
+	v.services(add)
 	v.certificates(add)
 	v.machine(add)
+	v.systems(add)
 	return found, blind
 }
 
@@ -136,15 +141,5 @@ func (v view) fleet(add func(Condition)) {
 	}
 	if v.problem != "" {
 		add(Condition{Code: ConfigProblem, Severity: Warning, Kind: "settings", Name: "Live settings", Message: v.problem, Rounds: 2})
-	}
-	if v.crowdsec != "" {
-		add(Condition{Code: CrowdSecLost, Severity: Warning, Kind: "crowdsec", Name: "CrowdSec", Message: "No news from CrowdSec: " + v.crowdsec})
-	}
-	if v.syslog != "" {
-		add(Condition{Code: SyslogFailed, Severity: Warning, Kind: "system", Name: "Syslog", Message: "The syslog server cannot be reached: " + v.syslog})
-	}
-	if v.noAddresses {
-		add(Condition{Code: CrowdSecEmpty, Severity: Warning, Kind: "crowdsec", Name: "CrowdSec",
-			Message: "CrowdSec answers, but has had no address to block for a day. Check there that it is enrolled and that its lists arrive."})
 	}
 }

@@ -27,6 +27,18 @@ func clientIP(r *http.Request) string {
 	return host
 }
 
+// limitKey is what failed attempts count for. One line for IPv6 has at least a /64, so counting single addresses would
+// allow billions of attempts.
+func limitKey(r *http.Request) string {
+	ip := clientIP(r)
+	if a, err := netip.ParseAddr(ip); err == nil && a.Unmap().Is6() {
+		if network, err := a.WithZone("").Prefix(64); err == nil {
+			ip = network.String()
+		}
+	}
+	return "ip " + ip
+}
+
 func sameMachine(r *http.Request, host string) bool {
 	peer, err := netip.ParseAddr(host)
 	if err != nil {

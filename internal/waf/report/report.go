@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/roobir/f12/internal/model"
+	"github.com/roobir/f12/internal/patch"
 	"github.com/roobir/f12/internal/waf/attack"
 )
 
@@ -58,6 +59,9 @@ func (b *Builder) Add(e attack.Event) {
 	note(b.visitors, e.Client, maxTracked)
 	keys, name := []key{}, strings.Builder{}
 	for _, r := range e.Rules {
+		if patch.IsRule(r.ID) {
+			r.Target = "" // a patch is only switched off as a whole
+		}
 		k := keyOf(r, e.Path)
 		if slices.Contains(keys, k) {
 			continue

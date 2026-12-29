@@ -16,6 +16,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/roobir/f12/internal/patch"
 	"github.com/roobir/f12/internal/release"
 	"github.com/roobir/f12/internal/rulepack"
 	"github.com/roobir/f12/internal/store"
@@ -29,6 +30,8 @@ const usage = `Usage:
       with SHA256SUMS.sig for the packages named f12_OS_ARCH.tar.gz, which deploy/lxc installs.
   f12-release rules -key FILE -dir DIR -min X.Y.Z -changelog FILE [-urgent]
       Pack and sign the firewall rules that scripts/fetch-rules.sh put in DIR, as DIR/f12-rules-VERSION.tar.gz.
+  f12-release patches -key FILE -dir DIR -min X.Y.Z -changelog FILE
+      Check and sign the virtual patches in internal/patch/catalogue.json, as DIR/f12-patches-VERSION.json.
   f12-release notices
       Write THIRD_PARTY_NOTICES.txt. Run it in the repository, after "npm ci" in web. It needs no key.
 `
@@ -66,7 +69,7 @@ func run(args []string) error {
 	switch args[0] {
 	case "keygen":
 		return keygen(*keyFile)
-	case "sign", "rules":
+	case "sign", "rules", "patches":
 		notes, err := os.ReadFile(*changelog)
 		if err != nil {
 			return fmt.Errorf("read the changelog: %w", err)
@@ -74,6 +77,9 @@ func run(args []string) error {
 		text, now := strings.TrimSpace(string(notes)), time.Now().UTC().Truncate(time.Second)
 		if args[0] == "rules" {
 			return signRules(*keyFile, *dir, rulepack.Manifest{Released: now, Expires: now.Add(*valid), MinF12: *minimum, Urgent: *urgent, Changelog: text})
+		}
+		if args[0] == "patches" {
+			return signPatches(*keyFile, *dir, patch.Offer{Released: now, Expires: now.Add(*valid), MinF12: *minimum, Changelog: text})
 		}
 		if *engine == "" {
 			return errors.New("-engine is required")

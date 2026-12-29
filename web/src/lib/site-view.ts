@@ -1,5 +1,5 @@
 // Combines a site's configuration with live figures: which way its traffic takes, and how it is doing.
-import type { Member, Site, Stored } from "@/api/model";
+import type { Member, Site, SiteWAF, Stored } from "@/api/model";
 import type { Draft } from "@/api/queries";
 import type { LiveMember, LiveSite, Sample } from "@/api/types";
 import type { StateName } from "@/components/state";
@@ -21,7 +21,7 @@ export const stateNames: Record<MemberState, string> = {
 /** What a request to a site passes, and the servers at the end. */
 export type SitePath = {
   secure: boolean;
-  filter: "" | "learn" | "block";
+  filter: SiteWAF["mode"];
   signIn: boolean;
   rewriteTo?: string;
   pool: string;

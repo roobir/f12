@@ -1,11 +1,13 @@
 // A complete object of every kind. New objects start from it, and stored ones are laid over it,
 // because older versions of F12 may have saved them without the newest fields.
-import type { Bodies, Kind, Member, Rule, Stored } from "@/api/model";
+import type { AppPart, Bodies, Kind, Member, Rule, Stored } from "@/api/model";
 import { blank } from "./scripts";
 
 export const newMember = (): Member => ({ address: "", port: 80, weight: 1, group: 0, state: "enabled" });
 
 export const newRule = (): Rule => ({ name: "", pathKind: "prefix", path: "/", action: "pool" });
+
+export const newPart = (): AppPart => ({ name: "", pathKind: "prefix", path: "/" });
 
 export function defaults(): Bodies {
   return {
@@ -49,6 +51,7 @@ export function defaults(): Bodies {
     rewrites: { id: "", name: "", match: "", to: "", regex: false, origin: true, location: true, cookies: true },
     tls: { id: "", name: "", minVersion: "1.2", hstsSecs: 0 },
     waf: { id: "", name: "", paranoia: 1, threshold: 5, bodyKb: 128, rejectLarger: false },
+    apps: { id: "", name: "", parts: [newPart()] },
     scripts: { id: "", name: "", source: blank, refuse: false },
     identity: {
       id: "",

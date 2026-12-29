@@ -49,7 +49,7 @@ func (c *Config) For(group string) *Config {
 		if served && s.SignIn != nil {
 			wanted[s.SignIn.ProviderID] = true
 		}
-		for _, id := range slices.Concat(s.Pools(), s.ScriptIDs, []string{s.RewriteID, s.TLSID, s.WAF.ProfileID}) {
+		for _, id := range slices.Concat(s.Pools(), s.ScriptIDs, []string{s.RewriteID, s.TLSID, s.WAF.ProfileID, s.WAF.App}) {
 			used[id] = true
 			wanted[id] = wanted[id] || served
 		}
@@ -79,6 +79,11 @@ func (c *Config) For(group string) *Config {
 	for _, w := range c.WAF {
 		if needs(w.ID) {
 			out.WAF = append(out.WAF, w)
+		}
+	}
+	for _, a := range c.Apps {
+		if wanted[a.ID] {
+			out.Apps = append(out.Apps, a)
 		}
 	}
 	for _, s := range c.Scripts {

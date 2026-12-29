@@ -14,7 +14,7 @@ import (
 )
 
 type seen struct {
-	Host, SNI, XFH, XFP, XFF, Origin, Referer, Spoof string
+	Host, SNI, XFH, XFP, XFF, Origin, Referer, Spoof, Forwarded, User, URL, Address string
 }
 
 // tlsBackend presents a certificate for *.cloud.home.test only.
@@ -37,7 +37,7 @@ func tlsBackend(t *testing.T) (*httptest.Server, string) {
 			return
 		}
 		json.NewEncoder(w).Encode(seen{r.Host, r.TLS.ServerName, h.Get("X-Forwarded-Host"), h.Get("X-Forwarded-Proto"),
-			h.Get("X-Forwarded-For"), h.Get("Origin"), h.Get("Referer"), h.Get("X-Envoy-Retry-On")})
+			h.Get("X-Forwarded-For"), h.Get("Origin"), h.Get("Referer"), h.Get("X-Envoy-Retry-On"), h.Get("Forwarded"), h.Get("Remote-User"), h.Get("X-Original-URL"), h.Get("True-Client-IP")})
 	}))
 	s.TLS = &tls.Config{Certificates: []tls.Certificate{kp}}
 	s.StartTLS()
@@ -71,7 +71,7 @@ func TestRegexRewrite(t *testing.T) {
 func checkRewrite(r *rig) {
 	t, port := r.t, ":"+strconv.Itoa(r.https)
 	_, body := r.get(r.url("app.home.test", "/"), "Origin", "https://app.home.test"+port, "Referer", "https://app.home.test"+port+"/x?y=1",
-		"X-Forwarded-For", "6.6.6.6", "X-Forwarded-Host", "evil.test", "X-Forwarded-Proto", "http", "X-Envoy-Retry-On", "5xx")
+		"X-Forwarded-For", "6.6.6.6", "X-Forwarded-Host", "evil.test", "X-Forwarded-Proto", "http", "X-Envoy-Retry-On", "5xx", "Forwarded", "for=6.6.6.6", "Remote-User", "admin", "X-Original-URL", "/admin", "True-Client-IP", "6.6.6.6")
 	var got seen
 	if err := json.Unmarshal([]byte(body), &got); err != nil {
 		t.Fatalf("%v in %q", err, body)

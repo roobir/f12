@@ -88,7 +88,7 @@ func (s *Server) welcome(w http.ResponseWriter, r *http.Request, u *store.User, 
 
 // identify checks who is signing in. how is a remark for the audit log.
 func (s *Server) identify(r *http.Request, name, password, code string) (u *store.User, how string, err error) {
-	keys := []string{"ip " + clientIP(r), "name " + name}
+	keys := []string{limitKey(r), "name " + name}
 	if err := s.attempt(keys...); err != nil {
 		return nil, "", err
 	}

@@ -19,7 +19,7 @@ import (
 )
 
 // Kinds are the object kinds that can be edited.
-var Kinds = []string{"sites", "pools", "monitors", "rewrites", "tls", "waf", "scripts", "identity", "settings"}
+var Kinds = []string{"sites", "pools", "monitors", "rewrites", "tls", "waf", "apps", "scripts", "identity", "settings"}
 
 var idRE = regexp.MustCompile(`^[a-z0-9-]{1,64}$`)
 
@@ -91,7 +91,7 @@ func put(ctx context.Context, tx *txn, o Object) error {
 // checkFields rejects misspelled fields from clients, which would otherwise be lost silently.
 func checkFields(kind string, body []byte) error {
 	target := map[string]any{"sites": &model.Site{}, "pools": &model.Pool{}, "monitors": &model.Monitor{},
-		"rewrites": &model.RewriteProfile{}, "tls": &model.TLSProfile{}, "waf": &model.WAFProfile{}, "identity": &model.IdentityProvider{}, "scripts": &model.Script{},
+		"rewrites": &model.RewriteProfile{}, "tls": &model.TLSProfile{}, "waf": &model.WAFProfile{}, "identity": &model.IdentityProvider{}, "scripts": &model.Script{}, "apps": &model.App{},
 		"settings": &model.Settings{}}[kind]
 	d := json.NewDecoder(bytes.NewReader(body))
 	d.DisallowUnknownFields()

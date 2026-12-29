@@ -7,6 +7,8 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+
+	"github.com/roobir/f12/internal/patch"
 )
 
 // Filter modes of a site.
@@ -14,6 +16,8 @@ const (
 	WAFOff   = ""
 	WAFLearn = "learn" // reports what it would block
 	WAFBlock = "block"
+	// WAFPatches looks for nothing but the flaws that virtual patches know. It costs much less than the others.
+	WAFPatches = "patches"
 )
 
 // SiteWAF is the attack filter of one site. An empty profile means DefaultWAFProfile.
@@ -21,15 +25,11 @@ type SiteWAF struct {
 	Mode       string      `json:"mode"`
 	ProfileID  string      `json:"profileId,omitempty"`
 	Exclusions []Exclusion `json:"exclusions,omitempty"`
-	// App tells the filter what is normal for this site, see package waf. Empty is any other app.
+	// App is the ID of what tells the filter what is normal for this site. Empty is any other app.
 	App string `json:"app,omitempty"`
+	// Patches is what virtual patches do on this site: block, watch or off. Empty is the same as on all sites.
+	Patches string `json:"patches,omitempty"`
 }
-
-// Kinds of apps whose normal requests look like attacks.
-const (
-	AppDAV = "webdav" // Nextcloud and others that synchronise files
-	AppGit = "git"
-)
 
 // Exclusion keeps one rule from looking at something that is fine on this site.
 type Exclusion struct {
@@ -86,14 +86,16 @@ var (
 // Excludable reports whether a rule may be switched off. Others only add up scores or set up the
 // rest, so switching them off would silently disable the whole filter.
 func Excludable(ruleID int) bool {
-	return ruleID >= 200002 && ruleID <= 200009 || ruleID >= 910000 && ruleID < 949000
+	return ruleID >= 200002 && ruleID <= 200009 || ruleID == 200014 || ruleID == 200015 || ruleID >= 910000 && ruleID < 949000 || patch.IsRule(ruleID)
 }
 
-func (w SiteWAF) validate(k checker, kind string, profiles map[string]bool) {
-	k.check(slices.Contains([]string{WAFOff, WAFLearn, WAFBlock}, w.Mode), "waf", "unknown attack filter mode %q", w.Mode)
+func (w SiteWAF) validate(k checker, kind string, profiles, apps map[string]bool) {
+	k.check(slices.Contains([]string{WAFOff, WAFLearn, WAFBlock, WAFPatches}, w.Mode), "waf", "unknown attack filter mode %q", w.Mode)
 	k.check(w.Mode == WAFOff || kind == KindHTTP, "waf", "the attack filter needs a site that F12 decrypts")
 	k.check(w.ProfileID == "" || profiles[w.ProfileID], "waf", "the attack filter profile no longer exists")
-	k.check(slices.Contains([]string{"", AppDAV, AppGit}, w.App), "waf", "unknown kind of app %q", w.App)
+	k.check(w.App == "" || apps[w.App], "waf", "the app that the attack filter knows this site as no longer exists")
+	k.check(slices.Contains([]string{"", PatchOff, PatchWatch, PatchBlock}, w.Patches), "waf", "unknown choice %q for virtual patches", w.Patches)
+	k.check(w.Mode != WAFPatches || w.Patches != PatchOff, "waf", "the attack filter has nothing to do: it only uses virtual patches, and they are off for this site")
 	k.check(len(w.Exclusions) <= maxExclusions, "waf", "a site can have %d exceptions; use a lower level instead", maxExclusions)
 	for _, e := range w.Exclusions {
 		if err := e.Check(); err != nil {
@@ -107,6 +109,8 @@ func (e Exclusion) Check() error {
 	switch {
 	case !Excludable(e.RuleID):
 		return fmt.Errorf("rule %d cannot be excluded", e.RuleID)
+	case e.Target != "" && patch.IsRule(e.RuleID):
+		return fmt.Errorf("rule %d belongs to a virtual patch, which can only be switched off as a whole", e.RuleID)
 	case e.Target != "" && !exclusionTarget.MatchString(e.Target):
 		return fmt.Errorf("rule %d: %q cannot be excluded by name", e.RuleID, e.Target)
 	case !slices.Contains([]string{"", "exact", "prefix"}, e.PathKind):

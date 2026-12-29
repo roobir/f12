@@ -37,6 +37,7 @@ type Service struct {
 	state     map[string]*state   // by host ID
 	standby   map[string]bool     // by host ID, or Local
 	questions map[string]question // by group; see Check
+	orders    map[string]string   // by host ID; for the helpers of their systems, see package base
 	rollout   *rollout            // of a version of F12; nil while there is none
 	offered   signal              // new offers, or a host was removed
 	reported  signal              // a host said something
@@ -91,7 +92,7 @@ func New(ctx context.Context, st *store.Store) (*Service, error) {
 		away[id] = true
 	}
 	return &Service{store: st, standby: away, root: root, done: ctx.Done(), Joined: func(context.Context) {}, Watched: func() bool { return false },
-		offers: map[string]offer{}, state: map[string]*state{}, offered: make(signal), reported: make(signal)}, nil
+		orders: map[string]string{}, offers: map[string]offer{}, state: map[string]*state{}, offered: make(signal), reported: make(signal)}, nil
 }
 
 func authority(ctx context.Context, st *store.Store) (*pki.Root, error) {

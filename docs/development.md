@@ -9,6 +9,7 @@ F12_ENVOY=/path/to/envoy go test -tags no_fs_access ./test/e2e   # against a rea
 scripts/fetch-rules.sh /tmp/crs /tmp/crs-tests               # with F12_RULES=/tmp/crs: the attack filter's tests
 scripts/build-module.sh /tmp/modules                         # with F12_MODULES=/tmp/modules: also inside Envoy
 F12_PEBBLE=/path/to/bin go test ./internal/acme              # a real ACME order
+node scripts/pin-images.mjs                                  # whether the base images have newer builds
 test/upgrade/run.sh                                          # updates a real container under load (Docker)
 demo/start.sh                                                # F12 with invented apps and visitors, as in the tour
 golangci-lint run ./...

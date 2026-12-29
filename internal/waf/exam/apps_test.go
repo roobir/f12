@@ -1,6 +1,8 @@
 package exam
 
 import (
+	"slices"
+	"strings"
 	"testing"
 
 	"github.com/roobir/f12/internal/model"
@@ -18,7 +20,8 @@ func TestAppsWorkAndStayProtected(t *testing.T) {
 		return out
 	}
 	other := stopped("")
-	for _, app := range []string{model.AppDAV, model.AppGit} {
+	for _, a := range model.BuiltInApps() {
+		app := a.ID
 		got := stopped(app)
 		for _, c := range CasesFor("") {
 			if c.Attack() && other[c.ID] && !got[c.ID] {
@@ -69,6 +72,61 @@ func TestAppsOnlyAllowWhatTheyNeed(t *testing.T) {
 			if !out[i].stopped {
 				t.Errorf("%s: %s %s gets through", app, c.Method, c.Path)
 			}
+		}
+	}
+}
+
+// Whatever an app may do, an attack in the address, in another field or on another page is still one.
+func TestEveryAppIsStillSearched(t *testing.T) {
+	const attack = "1%27%20UNION%20SELECT%20username%2C%20password%20FROM%20users--"
+	form := map[string]string{"Content-Type": "application/x-www-form-urlencoded"}
+	for _, app := range model.BuiltInApps() {
+		cases := []Case{{Method: "POST", Path: "/somewhere", Headers: form, Body: "q=" + attack}, {Method: "GET", Path: "/?q=" + attack}, {Method: "GET", Path: "/.env"}}
+		for _, c := range CasesFor(app.ID) {
+			if c.App == "" {
+				continue
+			}
+			mark := "?"
+			if strings.Contains(c.Path, "?") {
+				mark = "&"
+			}
+			c.Path += mark + "zz=" + attack
+			cases = append(cases, c)
+			// The name of an open field, but in the address.
+			for _, p := range app.Parts {
+				for _, f := range p.Fields {
+					if slices.Contains(p.Parameters, f) {
+						continue // open there too, on purpose
+					}
+					borrowed := c
+					borrowed.Path = strings.Replace(c.Path, "zz=", strings.ReplaceAll(f, "*", "x")+"=", 1)
+					cases = append(cases, borrowed)
+				}
+			}
+			if strings.HasPrefix(c.Headers["Content-Type"], "application/json") && strings.HasPrefix(c.Body, "{\"") && app.ID != model.AppDAV && app.ID != "homeassistant" {
+				other := c
+				other.Path, _, _ = strings.Cut(c.Path, mark+"zz=")
+				other.Body = `{"zz":"1' UNION SELECT username, password FROM users--",` + c.Body[1:]
+				cases = append(cases, other)
+			}
+		}
+		out, err := ask(t.Context(), model.Site{ID: "s", WAF: model.SiteWAF{Mode: model.WAFBlock, App: app.ID}}, model.DefaultWAFProfile, rules(t), "x.test", cases)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for i, c := range cases {
+			if !out[i].stopped {
+				t.Errorf("%s: %s %s %s gets through", app.ID, c.ID, c.Method, c.Path)
+			}
+		}
+	}
+}
+
+func TestACopyOfAnAppGetsItsRequests(t *testing.T) {
+	c := &model.Config{Apps: []model.App{{ID: "mine", Base: "git"}, {ID: "new"}}}
+	for app, want := range map[string]string{"git": "git", "mine": "git", "new": "new"} {
+		if got := kindOf(app, c); got != want {
+			t.Errorf("%s: %s, want %s", app, got, want)
 		}
 	}
 }

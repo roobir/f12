@@ -1,4 +1,6 @@
 // The attack filter in the configuration, as in internal/model/waf.go.
+import type { PatchMode } from "./patches";
+
 /** Keeps one firewall rule from looking at something that is fine on this site. */
 export type Exclusion = {
   ruleId: number;
@@ -10,11 +12,13 @@ export type Exclusion = {
   note?: string;
 };
 export type SiteWAF = {
-  mode: "" | "learn" | "block";
+  mode: "" | "learn" | "block" | "patches";
   profileId?: string;
   exclusions?: Exclusion[];
-  /** Apps whose normal requests look like attacks. */
-  app?: "webdav" | "git";
+  /** The ID of an app whose normal requests look like attacks. */
+  app?: string;
+  /** What virtual patches do on this site. Without it, the same as on all sites. */
+  patches?: PatchMode;
 };
 
 export type WAFProfile = {
@@ -24,4 +28,32 @@ export type WAFProfile = {
   threshold: number;
   bodyKb: number;
   rejectLarger: boolean;
+};
+
+/** What is normal for an app, as in internal/model/apps.go. */
+export type App = {
+  id: string;
+  name: string;
+  about?: string;
+  /** The built-in app that this one is a copy of. */
+  base?: string;
+  methods?: string[];
+  types?: string[];
+  headers?: string[];
+  parts: AppPart[];
+};
+
+/** Requests that get less searching. */
+export type AppPart = {
+  name: string;
+  pathKind: "prefix" | "exact" | "regex";
+  path: string;
+  methods?: string[];
+  types?: string[];
+  headers?: string[];
+  fileNames?: boolean;
+  body?: boolean;
+  fields?: string[];
+  parameters?: string[];
+  rules?: number[];
 };

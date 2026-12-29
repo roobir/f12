@@ -1,0 +1,12 @@
+# The way from F12 to the helper that updates this system. Only F12's group can use it.
+[Unit]
+Description=Updates of the system below F12
+
+[Socket]
+ListenStream=/run/f12-base.sock
+SocketUser=root
+SocketGroup=f12
+SocketMode=0660
+
+[Install]
+WantedBy=sockets.target

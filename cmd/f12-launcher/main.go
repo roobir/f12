@@ -13,6 +13,7 @@ import (
 	"path/filepath"
 	"syscall"
 
+	"github.com/roobir/f12/internal/base"
 	"github.com/roobir/f12/internal/engine"
 	"github.com/roobir/f12/internal/launcher"
 )
@@ -25,6 +26,11 @@ func main() {
 }
 
 func run() error {
+	if len(os.Args) > 2 && os.Args[1] == "base" && filepath.Base(os.Args[0]) != "f12" { // systemd starts it as root, without F12's settings
+		ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGTERM, syscall.SIGINT)
+		defer stop()
+		return base.Main(ctx, os.Args[2:])
+	}
 	c, err := fromEnv()
 	if err != nil {
 		return err

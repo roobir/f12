@@ -43,7 +43,7 @@ func Check(c *model.Config, in Installation) error {
 			out = append(out, problem(s, errors.New("this F12 runs without the firewall module")))
 			continue
 		}
-		for _, f := range in.Filters() {
+		for _, f := range in.Filters(c) {
 			if err := try(s, c.WAFProfile(s.WAF.ProfileID), f); err != nil {
 				out = append(out, problem(s, fmt.Errorf("rules %s: %w", f.Rules.Version, err)))
 			}

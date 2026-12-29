@@ -25,6 +25,7 @@ function draftOf(objects: Stored[]): Draft {
     rewrites: [],
     tls: [],
     waf: [],
+    apps: [],
     scripts: [],
     identity: [],
     settings: [],

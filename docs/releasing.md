@@ -22,6 +22,7 @@ with the other key. Installations that have not updated yet still trust the old 
 
 ## Every release
 
+0. Run `node scripts/pin-images.mjs`. If a base image has a newer build, `--write` takes it, for the fixes in it.
 1. Set `VERSION`, and `ENGINE` if Envoy or the WAF module changed. Move the notes in `CHANGELOG.md` to the new version.
 2. Merge `release` to `main`, bring the public copy up to date with `git archive`, and tag `vX.Y.Z` there.
    This also builds and publishes the images. It has no access to the release key.
@@ -44,7 +45,8 @@ A manifest is valid for 180 days. Sign again with the same version if a release 
 
 `test/lxc/shared.sh PACKAGE` runs two hosts with one address and a real Keepalived, and counts the requests that fail while the address moves.
 `test/lxc/run.sh PACKAGE KEYTOOL` installs, updates and breaks F12 on the machine it runs on, with stand-ins for the commands of
-Proxmox. Use a virtual machine that you can throw away. What it cannot show is Proxmox itself: also create one real container.
+Proxmox. Use a virtual machine that you can throw away. `test/lxc/lxc-pct.sh` uses real LXC containers made from the template of Proxmox instead,
+which also shows the updates of Debian and what `harden` leaves. What none of them shows is Proxmox itself: also create one real container.
 `test/upgrade/run.sh` tests the images, including one container, two containers and several hosts with PostgreSQL.
 
 ## New firewall rules
@@ -68,6 +70,19 @@ Rules have their own releases, so they reach installations without an update of 
    the latest release** off, as that is for F12 itself.
 
 F12 offers the new rules under **Attacks**. They report for seven days beside the old ones before they protect.
+
+## New virtual patches
+
+They have their own releases too. Look at the [CrowdSec hub](https://github.com/crowdsecurity/hub) every week or two.
+
+1. Choose in `cmd/f12-patches/chosen.json` which ones to take. Then make the list from a copy of the hub, with a higher version, and read the
+   difference: `go run ./cmd/f12-patches /tmp/hub 1.1.0`. Numbers of patches never change.
+2. `F12_RULES=/tmp/crs go test -tags no_fs_access ./internal/patch ./internal/waf/...` sends every attack of the hub, and ordinary requests.
+3. Sign. `-min` is the oldest F12 that understands these patches:
+   ```sh
+   go run ./cmd/f12-release patches -key /Volumes/F12KEY/f12-release.key -dir dist -min 0.1.5 -changelog notes.md
+   ```
+4. Create a GitHub release with the tag `patches-VERSION` and that file, with **Set as the latest release** off.
 
 ## If a release is bad
 

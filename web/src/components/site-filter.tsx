@@ -5,8 +5,10 @@ import { useStatus } from "@/api/queries";
 import { describeExclusion } from "@/lib/attacks";
 import { useAllowed } from "@/lib/roles";
 import { WAFFields } from "@/pages/waf";
+import { AppChoice } from "./app-choice";
 import { Field } from "./form";
 import { Card } from "./layout";
+import { PatchChoice } from "./patch-choice";
 import { QuickObject } from "./quick-object";
 import { SelectOrAdd } from "./select-or-add";
 import { Button } from "./ui/button";
@@ -15,26 +17,18 @@ import { Select } from "./ui/controls";
 type Mode = SiteWAF["mode"];
 
 const modes: readonly (readonly [Mode, string])[] = [
-  ["learn", "Learning: report attacks, block nothing"],
+  ["learn", "Learning: report attacks"],
   ["block", "Blocking"],
+  ["patches", "Only virtual patches"],
   ["", "Off"],
 ];
 const about: Record<Mode, string> = {
   learn:
-    "Use the site normally for a few days, then decide in the learning report what to allow before you start blocking.",
+    "Attacks are only reported, except by virtual patches that block. Use the site normally for a few days, then decide in the learning report what to allow before you start blocking.",
   block: "Requests that look like an attack get an error page and never reach the app.",
+  patches:
+    "F12 stops known flaws and looks for nothing else. This is the fastest choice, and it rarely gets in the way.",
   "": "F12 does not look for attacks on this site.",
-};
-
-const apps = [
-  ["", "Another app"],
-  ["webdav", "Nextcloud or WebDAV"],
-  ["git", "Git: Forgejo, Gitea, GitLab"],
-] as const;
-const aboutApp = {
-  "": "Choose Nextcloud or Git if the site is one: their normal requests look like attacks.",
-  webdav: "Allows synchronising. Files that people store are not searched for attacks, everything else is.",
-  git: "Allows push and pull. The code that they carry is not searched for attacks, everything else is.",
 };
 
 export function FilterMode({ mode, onChange }: { mode: Mode; onChange: (mode: Mode) => void }) {
@@ -80,18 +74,8 @@ export function SiteFilter({ site: { id, waf }, profiles, change }: Props) {
             />
           )}
         </Field>
-        {waf.mode !== "" && (
-          <Field label="App" name="wafApp" help={aboutApp[waf.app ?? ""]}>
-            {(c) => (
-              <Select
-                {...c}
-                options={apps}
-                value={waf.app ?? ""}
-                onChange={(app) => set({ app: (app || undefined) as SiteWAF["app"] })}
-              />
-            )}
-          </Field>
-        )}
+        {waf.mode !== "" && <AppChoice app={waf.app ?? ""} onChange={(app) => set({ app: app || undefined })} />}
+        {waf.mode !== "" && <PatchChoice waf={waf} onChange={(patches) => set({ patches })} />}
       </div>
       {auditor && waf.mode === "learn" && (
         <p className="mt-4">

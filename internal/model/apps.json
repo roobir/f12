@@ -1,0 +1,61 @@
+[
+ {"id":"webdav","name":"Nextcloud or WebDAV","about":"Allows synchronising. Files that people store are not searched for attacks, everything else is.",
+  "methods":["PROPFIND","PROPPATCH","REPORT","SEARCH","MKCOL","MKCALENDAR","COPY","MOVE","LOCK","UNLOCK"],"headers":["if","lock-token"],
+  "parts":[
+   {"name":"Names of files","pathKind":"regex","path":"^(?:/[^/.]+)*/(?:remote|public)\\.php/(?:dav|webdav)(?:/|$)","fileNames":true},
+   {"name":"Storing a file","pathKind":"regex","path":"^(?:/[^/.]+)*/(?:remote|public)\\.php/(?:dav|webdav)/","methods":["PUT"],"body":true},
+   {"name":"Storing many small files","pathKind":"regex","path":"^(?:/[^/.]+)*/remote\\.php/dav/bulk$","methods":["POST"],"body":true}]},
+ {"id":"git","name":"Git: Forgejo, Gitea, GitLab","about":"Allows push and pull, also of container images. The code that they carry is not searched for attacks, everything else is.",
+  "types":["application/vnd.git-lfs+json"],
+  "parts":[
+   {"name":"Addresses of repositories","pathKind":"regex","path":"[^/]\\.git/(?:info/refs|info/lfs/|git-upload-pack$|git-receive-pack$)","rules":[930130]},
+   {"name":"Push and pull","pathKind":"regex","path":"^(?:/[^/]+){2,}/git-(?:upload|receive)-pack$","methods":["POST"],"types":["application/x-git-upload-pack-request","application/x-git-receive-pack-request"],"headers":["content-encoding"],"body":true},
+   {"name":"Files on the website","pathKind":"regex","path":"^(?:/[^/]+){2,}/(?:-/)?(?:src|raw|media|blame|blob|tree|render|commits|_edit|_new|_delete|_preview|edit|new)/","fileNames":true},
+   {"name":"Editor on the website","pathKind":"regex","path":"^(?:/[^/]+){2,}/(?:-/)?(?:_edit|_new|_preview|edit|new)/","methods":["POST"],"fields":["content"]},
+   {"name":"Container images","pathKind":"regex","path":"^/v2/.+/blobs/uploads/[^/]*$","methods":["POST","PATCH","PUT"],"types":["application/octet-stream"],"headers":["content-range"],"body":true}]},
+ {"id":"registry","name":"Container registry: Harbor, Docker Registry","about":"Allows pushing images and other packages in parts. Their content is not searched for attacks, everything else is.",
+  "types":["application/vnd.docker.container.image.v1+json","application/vnd.oci.image.config.v1+json","application/vnd.docker.distribution.manifest.v1+prettyjws"],
+  "parts":[
+   {"name":"Storing layers","pathKind":"regex","path":"^/v2/.+/blobs/uploads/[^/]*$","methods":["POST","PATCH","PUT"],"types":["application/octet-stream"],"headers":["content-range"],"body":true},
+   {"name":"Names of images","pathKind":"regex","path":"^/v2/.+/(?:manifests|blobs|tags|referrers)/","fileNames":true}]},
+ {"id":"ai","name":"AI chat: Open WebUI, Ollama, OpenAI API","about":"People ask AI about code, commands and attacks. What they write is not searched, everything else is.",
+  "parts":[
+   {"name":"API of OpenAI and others","pathKind":"regex","path":"^(?:/api|/openai|/ollama)?(?:/v1)?/(?:chat/completions|completions|responses|embeddings|messages)$","methods":["POST"],"types":["application/json"],
+    "fields":["json.messages.*","json.input","json.input.*","json.prompt","json.prompt.*","json.instructions","json.system","json.system.*","json.tools.*","json.metadata.*","json.variables.*"]},
+   {"name":"API of Ollama","pathKind":"regex","path":"^(?:/ollama)?/api/(?:chat|generate|embed|embeddings)$","methods":["POST"],"types":["application/json","application/x-www-form-urlencoded"],
+    "fields":["json.messages.*","json.prompt","json.system","json.template","json.suffix","json.input","json.input.*","json.tools.*"]},
+   {"name":"Stored chats of Open WebUI","pathKind":"regex","path":"^/api/(?:v1/chats/|chat/completed$|v1/tasks/)","methods":["POST"],"types":["application/json"],"fields":["json.chat.*","json.messages.*","json.prompt"]}]},
+ {"id":"wordpress","name":"WordPress","about":"Allows writing posts and pages with HTML in them. Only the text of posts is not searched, everything else is.",
+  "parts":[
+   {"name":"Block editor","pathKind":"regex","path":"^(?:/[^/.]+)*/wp-json/wp/v2/(?:posts|pages|blocks|templates|template-parts|navigation|global-styles)(?:/|$)","methods":["POST","PUT","PATCH"],"types":["application/json"],"headers":["x-http-method-override"],
+    "fields":["json.content","json.excerpt","json.title","json.meta.*","json.styles.*"]},
+   {"name":"Other changes of the editor","pathKind":"regex","path":"^(?:/[^/.]+)*/wp-json/wp/v2/","methods":["POST"],"headers":["x-http-method-override"]},
+   {"name":"Classic editor","pathKind":"regex","path":"^(?:/[^/.]+)*/wp-admin/post\\.php$","methods":["POST"],"fields":["content","excerpt","post_title"]}]},
+ {"id":"grafana","name":"Grafana","about":"Queries for databases and logs look like attacks on a database. They are not searched, everything else is.",
+  "parts":[
+   {"name":"Queries","pathKind":"regex","path":"^(?:/[^/.]+)?/api/ds/query$","methods":["POST"],"types":["application/json"],"fields":["json.queries.*"]},
+   {"name":"Dashboards and alerts","pathKind":"regex","path":"^(?:/[^/.]+)?/api/(?:dashboards/|ruler/|v1/provisioning/|annotations)","methods":["POST","PUT"],"types":["application/json"],"fields":["json.dashboard.*","json.rules.*","json.data.*","json.text"]},
+   {"name":"Queries of data sources","pathKind":"regex","path":"^(?:/[^/.]+)?/api/datasources/(?:proxy/)?uid/[^/]+/(?:resources/)?","fields":["query","match[]","expr"],"parameters":["query","match[]","expr"]}]},
+ {"id":"portainer","name":"Portainer","about":"Allows compose files, commands and settings of containers. They are not searched for attacks, everything else is.",
+  "parts":[
+   {"name":"Stacks and templates","pathKind":"regex","path":"^/api/(?:stacks|custom_templates|edge_stacks|templates)(?:/|$)","methods":["POST","PUT"],"types":["application/json"],"fields":["json.stackFileContent","json.StackFileContent","json.fileContent","json.FileContent","json.env.*","json.Env.*"]},
+   {"name":"Containers","pathKind":"regex","path":"^/api/endpoints/[0-9]+/docker/(?:v[0-9.]+/)?(?:containers|services|configs|secrets|exec)/","methods":["POST"],"types":["application/json"],
+    "fields":["json.Cmd","json.Cmd.*","json.Entrypoint","json.Entrypoint.*","json.Env.*","json.Labels.*","json.Healthcheck.*","json.HostConfig.*","json.TaskTemplate.*","json.Data"]}]},
+ {"id":"n8n","name":"n8n","about":"Workflows contain programs and queries. They are not searched for attacks, everything else is.",
+  "parts":[
+   {"name":"Workflows","pathKind":"regex","path":"^/(?:rest|api/v1)/workflows(?:/|$)","methods":["POST","PUT","PATCH"],"types":["application/json"],
+    "fields":["json.nodes.*","json.connections.*","json.pinData.*","json.settings.*","json.workflowData.*","json.runData.*","json.staticData.*","json.meta.*"]}]},
+ {"id":"homeassistant","name":"Home Assistant","about":"Automations contain templates and commands. They are not searched for attacks, everything else is.",
+  "parts":[
+   {"name":"Automations, scripts and scenes","pathKind":"regex","path":"^/api/config/(?:automation|script|scene)/config/[^/]+$","methods":["POST"],"fields":["json.*"]},
+   {"name":"Templates","pathKind":"exact","path":"/api/template","methods":["POST"],"fields":["json.template"]}]},
+ {"id":"proxmox","name":"Proxmox VE","about":"Allows notes and settings of guests with special characters, and uploads. Everything else is searched.",
+  "parts":[
+   {"name":"Settings of guests","pathKind":"regex","path":"^/api2/(?:json|extjs)/(?:nodes/[^/]+/(?:(?:qemu|lxc)/[0-9]+/)?config|cluster/options)$","methods":["POST","PUT"],"fields":["description","args","ssh-public-keys","sshkeys","features"]},
+   {"name":"Commands in guests","pathKind":"regex","path":"^/api2/(?:json|extjs)/nodes/[^/]+/qemu/[0-9]+/agent/(?:exec|file-write)$","methods":["POST"],"fields":["command","input-data","content"]}]},
+ {"id":"bookstack","name":"BookStack","about":"Allows pages with HTML and code. The text of pages is not searched for attacks, everything else is.",
+  "parts":[
+   {"name":"Pages","pathKind":"regex","path":"^/books/[^/]+/(?:page|draft)/[^/]+$","methods":["POST","PUT"],"fields":["html","markdown","summary"]},
+   {"name":"Drafts","pathKind":"regex","path":"^/ajax/page/[0-9]+/save-draft$","methods":["POST","PUT"],"fields":["html","markdown","json.html","json.markdown"]},
+   {"name":"API","pathKind":"regex","path":"^/api/pages(?:/[0-9]+)?$","methods":["POST","PUT"],"fields":["html","markdown","json.html","json.markdown"]}]}
+]

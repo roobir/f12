@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/roobir/f12/internal/access"
+	"github.com/roobir/f12/internal/base"
 	"github.com/roobir/f12/internal/live"
 	"github.com/roobir/f12/internal/waf/attack"
 )
@@ -81,6 +82,8 @@ type Report struct {
 	Started int64 `json:"started,omitempty"`
 	// Updates says how updates from the control host go; missing if this host cannot take them.
 	Updates *Updates `json:"updates,omitempty"`
+	// Base is the state of the system below F12; missing where a container image brings it.
+	Base *base.Status `json:"base,omitempty"`
 }
 
 // Updates is what a host says about versions from its control host.
@@ -119,4 +122,6 @@ type Reply struct {
 	Check []string `json:"check,omitempty"`
 	// Update is a version to install now, from UpdatePath. The host checks its signature itself.
 	Update string `json:"update,omitempty"`
+	// Base is a command for the helper of the system, see package base. It is said once: a restart must not repeat itself.
+	Base string `json:"base,omitempty"`
 }

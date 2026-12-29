@@ -3,7 +3,6 @@ package compile
 // One traffic rule, or the site's default, as an Envoy route.
 
 import (
-	"net/url"
 	"regexp"
 	"slices"
 	"strings"
@@ -49,15 +48,28 @@ func match(r model.Rule) *routev3.RouteMatch {
 	return m
 }
 
-func (c *compiler) ruleRoute(s model.Site, r model.Rule, scheme string) *routev3.Route {
+// ruleRoutes is a rule, and after it what keeps other spellings of its path from getting past it.
+func (c *compiler) ruleRoutes(s model.Site, r model.Rule, scheme string) []*routev3.Route {
 	out := c.ruleAction(s, r, scheme)
-	if r.Open && s.SignIn != nil {
+	r.Open = r.Open && s.SignIn != nil
+	if r.Open {
 		if out.TypedPerFilterConfig == nil {
 			out.TypedPerFilterConfig = map[string]*anypb.Any{}
 		}
 		c.signInOff(out.TypedPerFilterConfig)
 	}
-	return out
+	routes := []*routev3.Route{out}
+	if !protects(r) {
+		return routes
+	}
+	for _, other := range otherSpellings(r) {
+		again := c.ruleAction(s, r, scheme)
+		if again.Match = other; r.PathRewrite != "" { // the rewrite only knows the plain path
+			again = &routev3.Route{Match: other, Action: respond(400, "This address is not allowed.\n")}
+		}
+		routes = append(routes, again)
+	}
+	return routes
 }
 
 func (c *compiler) ruleAction(s model.Site, r model.Rule, scheme string) *routev3.Route {
@@ -72,21 +84,6 @@ func (c *compiler) ruleAction(s model.Site, r model.Rule, scheme string) *routev
 		return out
 	}
 	return c.forward(s, r, match(r), scheme)
-}
-
-func redirect(to string) *routev3.RedirectAction {
-	a := &routev3.RedirectAction{ResponseCode: routev3.RedirectAction_FOUND}
-	u, err := url.Parse(to)
-	if err != nil || u.Host == "" {
-		a.PathRewriteSpecifier = &routev3.RedirectAction_PathRedirect{PathRedirect: to}
-		return a
-	}
-	a.HostRedirect = u.Host
-	a.SchemeRewriteSpecifier = &routev3.RedirectAction_SchemeRedirect{SchemeRedirect: u.Scheme}
-	if u.Path != "" || u.RawQuery != "" {
-		a.PathRewriteSpecifier = &routev3.RedirectAction_PathRedirect{PathRedirect: u.RequestURI()}
-	}
-	return a
 }
 
 func (c *compiler) forward(s model.Site, r model.Rule, m *routev3.RouteMatch, scheme string) *routev3.Route {
