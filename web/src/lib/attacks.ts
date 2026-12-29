@@ -35,12 +35,21 @@ export function describeExclusion({ ruleId, target, pathKind, path }: Exclusion)
 /** Virtual patches have these numbers, see internal/patch. They can only be switched off as a whole. */
 export const isPatch = (id: number): boolean => id >= 500000 && id < 600000;
 
+/** What a list of endpoints found, see internal/waf/endpoint_rules.go. The list decides, so there is no exception for it. */
+export const isEndpoint = (id: number): boolean => id >= 600000 && id < 896000;
+
 /** Rules that only add up the score of the others cannot be excluded: that would stop the filter. */
 export const canAllow = ({ id }: AttackRule): boolean =>
-  isPatch(id) || (id >= 200002 && id <= 200009) || (id >= 910000 && id < 949000);
+  isPatch(id) ||
+  (id >= 200002 && id <= 200009) ||
+  id === 200014 ||
+  id === 200015 ||
+  (id >= 200030 && id <= 200041) ||
+  (id >= 910000 && id < 949000);
 
 /** What decided: the first rule that says something about the request itself. */
-export const headline = ({ rules }: Attack): string => (rules.find(canAllow) ?? rules[0])?.message ?? "Blocked";
+export const headline = ({ rules }: Attack): string =>
+  (rules.find((r) => canAllow(r) || isEndpoint(r.id)) ?? rules[0])?.message ?? "Blocked";
 
 const same = (a: Exclusion, b: Exclusion): boolean =>
   (["ruleId", "target", "pathKind", "path"] as const).every((key) => (a[key] || undefined) === (b[key] || undefined));

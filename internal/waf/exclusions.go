@@ -9,6 +9,7 @@ import (
 
 	"github.com/roobir/f12/internal/model"
 	"github.com/roobir/f12/internal/patch"
+	"github.com/roobir/f12/internal/rulepack"
 )
 
 // exclude makes one exception. It has to come before the rules it affects.
@@ -24,7 +25,7 @@ func exclude(id int, e model.Exclusion) string {
 		for _, t := range sameThing(e) {
 			removed = append(removed, fmt.Sprintf("ctl:ruleRemoveTargetById=%d;%s", e.RuleID, t))
 		}
-		action = strings.Join(removed, ",")
+		action = strings.Join(append(removed, decodedToo(e.RuleID, sameThing(e))...), ",")
 	}
 	return fmt.Sprintf(`%sid:%d,phase:1,t:none,noauditlog,%s"`, match, id, action)
 }
@@ -50,6 +51,9 @@ func exceptionFor(rule int) string {
 	if patch.IsRule(rule) {
 		first, last := patch.RuleIDs(rule)
 		return fmt.Sprintf("ctl:ruleRemoveById=%d-%d", first, last)
+	}
+	if copied := rule - rulepack.CopyOffset; IsCopy(copied) {
+		return fmt.Sprintf("ctl:ruleRemoveById=%d,ctl:ruleRemoveById=%d", rule, copied)
 	}
 	return fmt.Sprintf("ctl:ruleRemoveById=%d", rule)
 }

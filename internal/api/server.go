@@ -78,6 +78,7 @@ func (s *Server) Handler() http.Handler {
 	s.hostRoutes(mux)
 	s.bundleRoutes(mux)
 	s.attackRoutes(mux)
+	s.endpointRoutes(mux)
 	s.ruleRoutes(mux)
 	s.patchRoutes(mux)
 	s.identityRoutes(mux)

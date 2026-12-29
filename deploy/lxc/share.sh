@@ -35,7 +35,7 @@ fi
 address=${1:-}
 [[ $address =~ ^([0-9]{1,3}\.){3}([0-9]{1,3})$ ]] || fail "give the shared IPv4 address, without a prefix"
 number=${BASH_REMATCH[2]}
-[ "$number" -ge 1 ] && [ "$number" -le 254 ] || fail "$address is not an address of a host"
+if [ "$number" -lt 1 ] || [ "$number" -gt 254 ]; then fail "$address is not an address of a host"; fi
 grep -qx F12_MODE=control-plane "$settings" && fail "a control host carries no traffic, so it has no address to share"
 interface=$(ip -o route show default | awk '{ for (i = 1; i < NF; i++) if ($i == "dev") { print $(i + 1); exit } }')
 [ -n "$interface" ] || fail "this host has no default route, so it is not clear which network is meant"

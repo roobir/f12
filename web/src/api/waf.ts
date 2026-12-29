@@ -19,6 +19,11 @@ export type SiteWAF = {
   app?: string;
   /** What virtual patches do on this site. Without it, the same as on all sites. */
   patches?: PatchMode;
+  /** The list of what the app answers to, and what happens to everything else. */
+  endpointsId?: string;
+  endpoints?: "watch" | "block";
+  /** Networks whose requests F12 writes down, without values, to suggest endpoints. */
+  recordFrom?: string[];
 };
 
 export type WAFProfile = {
@@ -28,6 +33,8 @@ export type WAFProfile = {
   threshold: number;
   bodyKb: number;
   rejectLarger: boolean;
+  /** What happens to attacks in base64; without it they are only reported. */
+  decode?: "block" | "off";
 };
 
 /** What is normal for an app, as in internal/model/apps.go. */

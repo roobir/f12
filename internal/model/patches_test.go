@@ -27,7 +27,7 @@ func TestWhatAPatchDoesOnASite(t *testing.T) {
 	}
 	for _, w := range []SiteWAF{{Mode: WAFLearn, Patches: "x"}, {Mode: WAFPatches, Patches: PatchOff}} {
 		var out Problems
-		w.validate(checker{"sites", "s", "s", &out}, KindHTTP, nil, nil)
+		w.validate(checker{"sites", "s", "s", &out}, KindHTTP, nil, nil, nil)
 		if len(out) == 0 {
 			t.Errorf("accepted %+v", w)
 		}

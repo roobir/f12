@@ -8,7 +8,7 @@ home=/var/lib/lxc
 
 if [ "$(basename "$0")" = lxc-pct.sh ]; then
 	mkdir -p "$1"
-	for name in pct pvesh pveam pvesm qm; do install -m 0755 "$0" "$1/$name"; done
+	for name in pct pvesh pveam pvesm qm vzdump; do install -m 0755 "$0" "$1/$name"; done
 	realpath "$TEMPLATE" >"$1/template"
 	exit 0
 fi
@@ -53,13 +53,35 @@ TEXT
 case $(basename "$0") in
 pvesh) for ((i = 120; ; i++)); do [ -d "$home/$i" ] || { echo "$i" && exit 0; }; done ;;
 qm) exit 1 ;;
-pvesm) printf 'Name Type Status Total Used Available %%\nlocal dir active 99999999 1 52428800 1%%\n' ;;
+vzdump) mkdir -p "$home/.dump" && tar -C "$home/$1" --numeric-owner --xattrs -cf - . | zstd -q -1 -o "$home/.dump/$1-$(date +%s).tar.zst" ;;
+pvesm)
+	if [ "$1" = list ]; then
+		echo Volid
+		for f in "$home"/.dump/*; do [ ! -e "$f" ] || echo "local:backup/$(basename "$f")"; done
+		exit 0
+	fi
+	printf 'Name Type Status Total Used Available %%\nlocal dir active 99999999 1 52428800 1%%\n'
+	;;
 pveam) [ "$1" != list ] || echo "local:vztmpl/debian-13-standard_13.6-1.tar.zst" ;;
 pct)
 	command=$1 id=$2
 	shift 2
 	case $command in
-	status) [ -d "$home/$id" ] ;;
+	status) [ -d "$home/$id" ] && echo "status: $(lxc-info -n "$id" -sH | tr '[:upper:]' '[:lower:]')" ;;
+	config) echo "rootfs: local:$id/disk" ;;
+	stop) lxc-stop -n "$id" -k ;;
+	restore)
+		rm -rf "${home:?}/$id" && mkdir "$home/$id" && chmod 755 "$home/$id"
+		zstd -dcq "$home/.dump/${1##*/}" | tar -C "$home/$id" --numeric-owner --xattrs -xpf -
+		;;
+	snapshot)
+		[ -z "${NO_SNAPSHOTS:-}" ] || { echo "snapshot feature is not available" >&2 && exit 1; }
+		cp -a --reflink=auto "$home/$id" "$home/.$id-$1"
+		;;
+	rollback)
+		lxc-stop -n "$id" -k 2>/dev/null || true
+		rm -rf "${home:?}/$id" && cp -a --reflink=auto "$home/.$id-$1" "$home/$id"
+		;;
 	create) make "$id" "$@" ;;
 	start) lxc-start -n "$id" ;;
 	reboot) lxc-stop -n "$id" -t 60 && lxc-start -n "$id" ;;

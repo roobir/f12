@@ -19,6 +19,8 @@ type Installation struct {
 	Patches *patch.Catalogue
 	Staged  rulepack.Installed // rules on trial, which only report
 	Socket  string             // where the filter reports attacks
+	// Schemas is the directory with those of endpoints, see package schemas.
+	Schemas string
 }
 
 // Available reports whether sites can be protected here.
@@ -32,14 +34,15 @@ type Filter struct {
 	// Patches are the directives of all virtual patches that are not off, for each choice that a site can make.
 	Patches map[string]string
 	Known   *patch.Catalogue // nil means those that came with F12
-	Config  *model.Config    // has the apps; it may be nil
+	Config  *model.Config    // has the apps and the endpoints; it may be nil
+	Schemas string
 }
 
 // Filters returns the filter that protects and, during a trial, the one that only reports.
 func (in Installation) Filters(c *model.Config) []Filter {
-	out := []Filter{{Rules: in.Active, Socket: in.Socket, Patches: patchesBySite(in.Catalogue(), c), Known: in.Catalogue(), Config: c}}
+	out := []Filter{{Rules: in.Active, Socket: in.Socket, Patches: patchesBySite(in.Catalogue(), c), Known: in.Catalogue(), Config: c, Schemas: in.Schemas}}
 	if in.Staged.Dir != "" {
-		out = append(out, Filter{Rules: in.Staged, Socket: in.Socket, Trial: true, Known: in.Catalogue(), Config: c})
+		out = append(out, Filter{Rules: in.Staged, Socket: in.Socket, Trial: true, Known: in.Catalogue(), Config: c, Schemas: in.Schemas})
 	}
 	return out
 }
@@ -78,20 +81,6 @@ SecRule MULTIPART_STRICT_ERROR "!@eq 0" "id:200003,phase:2,t:none,deny,status:40
 SecRule MULTIPART_PART_HEADERS "@rx (?i)\bname\s*=\s*\x22(?:[^\x22\x5c]|\x5c.)*?\x5c?\bfilename\*?\s*=" "id:200006,phase:2,t:none,deny,status:400,severity:2,msg:'The name of a form field hides the name of a file'"
 SecRule MULTIPART_FILENAME_CHARSET "!@rx ^(?:utf-8|iso-8859-1|us-ascii)$" "id:200007,phase:2,t:none,t:lowercase,deny,status:400,severity:2,msg:'The name of a file is written in an unusual character set'"`
 
-// What requests may use. The Core Rule Set allows less by default, and would block ordinary APIs.
-// Each entry stands between bars: since 4.32 the rules find nothing in a list without them.
-const (
-	methods      = "|GET| |HEAD| |POST| |OPTIONS| |PUT| |PATCH| |DELETE|"
-	contentTypes = "|application/x-www-form-urlencoded| |multipart/form-data| |text/xml| |application/xml| |application/soap+xml| " +
-		"|application/json| |application/x-ndjson| |application/merge-patch+json| |application/json-patch+json| |application/ld+json| " +
-		"|application/octet-stream| |application/grpc| |application/grpc+proto| |application/grpc-web| |application/grpc-web+proto| " +
-		"|application/x-protobuf| |application/protobuf| |text/plain| |application/pdf| |application/zip| |application/gzip| |application/x-gzip| " +
-		"|application/x-tar| |image/png| |image/jpeg| |image/gif| |image/webp| |image/avif| |image/heic| |image/svg+xml| " +
-		"|audio/mpeg| |audio/ogg| |audio/webm| |video/mp4| |video/webm| |video/quicktime| |application/vnd.docker.image.rootfs.diff.tar.gzip| " +
-		"|application/vnd.docker.distribution.manifest.v2+json| |application/vnd.docker.distribution.manifest.list.v2+json| " +
-		"|application/vnd.oci.image.manifest.v1+json| |application/vnd.oci.image.index.v1+json|"
-)
-
 // Directives returns the complete rules for a site.
 func Directives(s model.Site, p model.WAFProfile, f Filter) string {
 	if s.WAF.Mode == model.WAFPatches {
@@ -107,6 +96,9 @@ func Directives(s model.Site, p model.WAFProfile, f Filter) string {
 		limit = "Reject"
 	}
 	allowedMethods, allowedTypes, variables, rules := appSetup(f.app(s))
+	list := f.endpoints(s)
+	known, more := endpoints(s, list, f.Schemas)
+	allowedMethods += between(more)
 	lines := []string{prepare, guards, hidden,
 		"SecAuditLog " + attack.Target(f.Socket, s.ID, trial),
 		"SecRuleEngine " + engine,
@@ -120,12 +112,18 @@ func Directives(s model.Site, p model.WAFProfile, f Filter) string {
 	for i, e := range s.WAF.Exclusions {
 		lines = append(lines, exclude(100001+i, e))
 	}
+	lines = append(lines, known...)
+	lines = append(lines, f.record(s))
+	lines = append(lines, guess(p, f.Rules.Copies), ownRules)
 	lines = append(lines, f.Patches[s.WAF.Patches]) // they decide alone, so they come before the rules that add up points
 	for _, path := range f.Rules.Paths() {
 		lines = append(lines, "Include "+path)
 	}
 	for _, id := range f.Rules.Loud { // these ignore the default action, see base
 		lines = append(lines, fmt.Sprintf(`SecRuleUpdateActionById %d "nolog,auditlog"`, id))
+	}
+	if decodes(p, list) {
+		lines = append(lines, alsoPlain(f.Rules.Arguments))
 	}
 	if s.SignIn != nil { // encrypted, so they can look like anything; no app receives them
 		lines = append(lines, `SecRuleUpdateTargetById 910000-948999 "!REQUEST_COOKIES:/^__Host-f12-/"`)

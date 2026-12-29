@@ -9,6 +9,7 @@ import (
 	"github.com/corazawaf/coraza/v3/experimental"
 
 	"github.com/roobir/f12/internal/model"
+	"github.com/roobir/f12/internal/schemas"
 	"github.com/roobir/f12/internal/waf/attack"
 )
 
@@ -28,6 +29,9 @@ func Load(s model.Site, p model.WAFProfile, f Filter) (coraza.WAF, error) {
 	Register()
 	if len(f.Rules.Configs) == 0 { // Coraza would accept that, and protect nothing
 		return nil, errors.New("there are no firewall rules")
+	}
+	if err := schemas.Install(f.Schemas, Schemas(f.endpoints(s))); err != nil {
+		return nil, err
 	}
 	return coraza.NewWAF(coraza.NewWAFConfig().WithDirectives(Directives(s, p, f)))
 }

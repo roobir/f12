@@ -48,6 +48,8 @@ type Output struct {
 	Listeners, Routes, Clusters, Endpoints, Secrets []proto.Message
 	// Rules are the packs that must be on the disk of the host before Envoy gets the rest.
 	Rules []rulepack.Ref
+	// Schemas are files that must be there just as early, see package schemas.
+	Schemas map[string][]byte
 }
 
 type compiler struct {
@@ -84,7 +86,7 @@ func Compile(in Input) (*Output, error) {
 		c.scripts[v.ID] = v
 	}
 	backends := in.Config.Backends()
-	out := &Output{Endpoints: Endpoints(backends, in.Addresses), Rules: c.packs()}
+	out := &Output{Endpoints: Endpoints(backends, in.Addresses), Rules: c.packs(), Schemas: c.schemas()}
 	c.listeners(out)
 	for _, p := range backends {
 		out.Clusters = append(out.Clusters, c.cluster(p))

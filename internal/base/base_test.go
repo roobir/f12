@@ -86,6 +86,25 @@ func ended(t *testing.T, c Client) *Status {
 	return nil
 }
 
+func TestLoose(t *testing.T) {
+	root := t.TempDir()
+	h := &Helper{Root: root}
+	write := func(name, text string) {
+		if err := errors.Join(os.MkdirAll(filepath.Dir(filepath.Join(root, name)), 0o750), os.WriteFile(filepath.Join(root, name), []byte(text), 0o600)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if h.loose() {
+		t.Error("a virtual machine cannot be hardened, so there is no hint")
+	}
+	if write("run/systemd/container", "lxc"); !h.loose() {
+		t.Error("a container that was never hardened")
+	}
+	if write("etc/apt/apt.conf.d/90f12", ""); h.loose() {
+		t.Error("a hardened container")
+	}
+}
+
 func TestUpdate(t *testing.T) {
 	f, dir := &fake{wait: make(chan struct{})}, t.TempDir()
 	c := start(t, f, dir)

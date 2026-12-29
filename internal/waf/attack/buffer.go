@@ -17,6 +17,7 @@ type Buffer struct {
 	dropped int64
 	visits  map[string]int // events by visitor in this minute
 	minute  int64
+	shapes  map[string]bool // that were seen in this minute
 }
 
 const (
@@ -26,6 +27,7 @@ const (
 	flushEvery = time.Second
 	perVisitor = 60 // events per minute
 	maxVisits  = 20_000
+	maxShapes  = 3000 // per minute
 )
 
 // Take adds an event; it never waits. Rules on trial have their own count, so that the same requests
@@ -33,6 +35,10 @@ const (
 func (b *Buffer) Take(e Event) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
+	if e.IsShape() && !e.Blocked && e.Score == 0 {
+		b.takeShape(e)
+		return
+	}
 	if len(b.events) >= bufferSize || b.tooMany(e.Trial+visitor(e.Client)) {
 		b.dropped += 1 + e.Dropped
 		return
@@ -42,10 +48,27 @@ func (b *Buffer) Take(e Event) {
 	b.events = append(b.events, e)
 }
 
-func (b *Buffer) tooMany(visitor string) bool {
-	if now := time.Now().Unix() / 60; now != b.minute || b.visits == nil {
-		b.minute, b.visits = now, map[string]int{}
+// takeShape keeps what a request looked like once a minute, and never in place of an attack.
+func (b *Buffer) takeShape(e Event) {
+	b.nextMinute()
+	key := e.Site + " " + e.Method + " " + e.Path
+	for _, r := range e.Rules {
+		key += " " + r.Value
 	}
+	if !b.shapes[key] && len(b.shapes) < maxShapes && len(b.events) < bufferSize/2 {
+		b.shapes[key] = true
+		b.events = append(b.events, e)
+	}
+}
+
+func (b *Buffer) nextMinute() {
+	if now := time.Now().Unix() / 60; now != b.minute || b.visits == nil {
+		b.minute, b.visits, b.shapes = now, map[string]int{}, map[string]bool{}
+	}
+}
+
+func (b *Buffer) tooMany(visitor string) bool {
+	b.nextMinute()
 	if len(b.visits) >= maxVisits && b.visits[visitor] == 0 {
 		visitor = "" // all others share one entry
 	}

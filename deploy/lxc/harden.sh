@@ -32,12 +32,12 @@ apt-get clean
 systemctl enable --quiet networking
 systemctl mask --quiet systemd-modules-load # the host loads them
 
-# Nothing new comes in by a recommendation.
-printf 'APT::Install-Recommends "false";\nAPT::Install-Suggests "false";\n' >/etc/apt/apt.conf.d/90f12
-
 # Only root uses this system, and root needs none of these to have its rights.
 for one in chfn chsh gpasswd mount newgrp passwd su umount; do
 	[ ! -f "/usr/bin/$one" ] || dpkg-statoverride --list "/usr/bin/$one" >/dev/null || dpkg-statoverride --update --add root root 0755 "/usr/bin/$one"
 done
 rm -rf /usr/share/doc-base /var/cache/man
+
+# Nothing new comes in by a recommendation. This comes last: F12 sees by this file that the container is done.
+printf 'APT::Install-Recommends "false";\nAPT::Install-Suggests "false";\n' >/etc/apt/apt.conf.d/90f12
 echo "$(dpkg-query -W -f '${db:Status-Abbrev}\n' | grep -c '^ii') packages are left."

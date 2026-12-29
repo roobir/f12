@@ -68,7 +68,7 @@ visit() { # constant requests, each over a new connection
 }
 failures() {
 	sleep 1
-	kill "$loop" && wait "$loop" 2>/dev/null || true
+	if kill "$loop"; then wait "$loop" 2>/dev/null || true; fi
 	loop=''
 	awk '$2 == "000" { n++; if (!first) first = $1; last = $1 } END { printf "%d of %d requests failed, over %.1f s\n", n, NR, last - first }' "$work/visits"
 }

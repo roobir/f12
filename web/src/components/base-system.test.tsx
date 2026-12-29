@@ -55,3 +55,16 @@ test("a look that found nothing says that the system is up to date", async () =>
   expect(await screen.findByText("Up to date. There is nothing to install.")).toBeTruthy();
   expect(screen.queryByText(/Reading package lists/)).toBeNull();
 });
+
+test("a container that was never cleaned gets the command for Proxmox", async () => {
+  open("/system", {
+    "GET base": {
+      body: [
+        { ...host, status: { ...system, loose: true } },
+        { ...host, id: "b", name: "edge", local: false },
+      ],
+    },
+  });
+  expect(await screen.findByText("More programs than F12 needs: This host")).toBeTruthy();
+  expect(screen.getByText(/f12-lxc refresh ID$/)).toBeTruthy();
+});

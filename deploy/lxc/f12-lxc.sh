@@ -4,6 +4,7 @@
 # F12 in an LXC container on Proxmox VE 8.4 or later. Run it as root on the Proxmox host:
 #   bash f12-lxc.sh              shows a few menus, creates a container and installs F12 in it
 #   bash f12-lxc.sh update ID    installs the latest release in a container made by this script
+#   bash f12-lxc.sh refresh ID   the same, and leaves only what F12 needs in the container; goes back if a site stops
 #   bash f12-lxc.sh share ID ADDRESS   lets two F12 containers share one address
 #   bash f12-lxc.sh harden ID    removes everything that F12 does not need from an older container
 #   bash f12-lxc.sh --help       all options, to run it without questions
@@ -21,13 +22,14 @@ RELEASES=https://github.com/roobir/f12/releases
 RESOLV_CONF=${RESOLV_CONF:-/etc/resolv.conf} # another file in the tests
 
 action=create ctid='' name='' role='' cores='' memory='' disk='' storage='' templates='' bridge='' vlan=''
-ip='' gateway='' dns='' search='' version='' package='' code_file='' shared='' pair='' ask=yes style='' reply='' created=''
+ip='' gateway='' dns='' search='' version='' package='' code_file='' shared='' pair='' ask=yes containers=() style='' reply='' created='' way_back=yes undo='' restore_to='' backup_storage=''
 work=$(mktemp -d)
 
 usage() {
 	cat <<-'TEXT'
 		Usage: bash f12-lxc.sh [create] [options]
 		       bash f12-lxc.sh update ID [--version X.Y.Z | --package FILE]
+		       bash f12-lxc.sh refresh ID [--version X.Y.Z | --package FILE] [--backup-storage NAME] [--yes]
 		       bash f12-lxc.sh share ID ADDRESS|off
 		       bash f12-lxc.sh harden ID
 
@@ -52,6 +54,8 @@ usage() {
 		                       whichever works has it (default: none)
 		  --version X.Y.Z      another release than the latest
 		  --package FILE       an F12 package that you built yourself; its signature is not checked
+		  --backup-storage N   for refresh, where the container cannot have a snapshot (default: the first one)
+		  --without-backup     refresh without a snapshot or a backup, so without a way back
 		  --yes                no menus; use the defaults for everything not given
 	TEXT
 }
@@ -64,7 +68,9 @@ fail() {
 
 finish() {
 	local result=$?
+	set +e # everything below has to be tried
 	rm -rf "$work"
+	[ "$result" = 0 ] || [ -z "$undo" ] || go_back
 	if [ "$result" != 0 ] && [ -n "$created" ]; then
 		printf 'Container %s is still there, so you can look at it: pct enter %s\n' "$created" "$created" >&2
 		printf 'To remove it with everything in it: pct stop %s; pct destroy %s\n' "$created" "$created" >&2
@@ -74,7 +80,7 @@ trap finish EXIT
 
 # dialog shows one whiptail window and puts the answer in reply.
 dialog() {
-	reply=$(whiptail --title "F12 on Proxmox" "$@" 3>&1 1>&2 2>&3 </dev/tty) || fail "cancelled; nothing was created"
+	reply=$(whiptail --title "F12 on Proxmox" "$@" 3>&1 1>&2 2>&3 </dev/tty) || fail "cancelled; nothing was changed"
 }
 
 # question VARIABLE TEXT DEFAULT CHECK: asks for what no option has set, until CHECK accepts it. A
@@ -162,9 +168,9 @@ read_options() {
 		problem=$(shared_address "$shared") || fail "$problem"
 		shift 3
 		;;
-	harden)
-		action=harden ctid=${2:-}
-		number "$ctid" || fail "harden needs the ID of the container"
+	harden | refresh)
+		action=$1 ctid=${2:-}
+		number "$ctid" || fail "$1 needs the ID of the container"
 		shift 2
 		;;
 	esac
@@ -172,6 +178,7 @@ read_options() {
 		case $1 in
 		-h | --help) usage && exit 0 ;;
 		--yes) ask=no && shift && continue ;;
+		--without-backup) way_back=no && shift && continue ;;
 		esac
 		[ $# -gt 1 ] || fail "$1 is unknown or needs a value; see --help"
 		case $1 in
@@ -184,6 +191,7 @@ read_options() {
 		--disk) disk=$2 ;;
 		--storage) storage=$2 ;;
 		--templates) templates=$2 ;;
+		--backup-storage) backup_storage=$2 ;;
 		--bridge) bridge=$2 ;;
 		--vlan) vlan=$2 ;;
 		--ip) ip=$2 ;;
@@ -323,6 +331,15 @@ choose_code() {
 	grep -q . "$work/join-code" 2>/dev/null || fail "a proxy needs a join code; see --join-code-file"
 }
 
+# installed lists the running containers that this script made.
+installed() {
+	local id name
+	containers=()
+	while read -r id name; do
+		[[ $(pct config "$id" 2>/dev/null) != *"description: F12 reverse proxy"* ]] || containers+=("$id" "$(printf '%-8s %s' "$id" "$name")")
+	done < <(pct list 2>/dev/null | awk 'NR > 1 && $2 == "running" { print $1, $NF }')
+}
+
 # choose_setup asks what people want to have, and sets the role that this container needs for it.
 choose_setup() {
 	local setup=''
@@ -330,13 +347,16 @@ choose_setup() {
 		pick role "Role" aio aio "" control "" proxy ""
 		return
 	fi
+	installed
 	pick setup "What do you want to set up?" solo \
 		solo "One container   F12 on its own. Choose this if you are not sure" \
 		first "Pair, first     F12 that shares an address with a second container" \
 		second "Pair, second    Only traffic; takes over when the first one fails" \
 		control "Settings only   For proxies elsewhere; carries no traffic itself" \
-		proxy "Extra proxy     Only traffic, with an address of its own"
+		proxy "Extra proxy     Only traffic, with an address of its own" \
+		${containers:+refresh "Refresh         Bring an F12 container that you have up to date"}
 	case $setup in
+	refresh) action=refresh && pick ctid "Which container?" "${containers[0]}" "${containers[@]}" ;;
 	solo) role=aio ;;
 	first) role=aio pair=first ;;
 	second) role=proxy pair=second ;;
@@ -359,6 +379,7 @@ choose() {
 		(: </dev/tty) 2>/dev/null || fail "no terminal for the menus; use --yes and options"
 	fi
 	choose_setup
+	[ "$action" = create ] || return 0
 	pick style "Size, name and network of the container" quick \
 		quick "Defaults: 2 cores, 2 GB memory, 8 GB disk, address from DHCP" \
 		own "Choose everything myself"
@@ -457,6 +478,110 @@ harden() {
 	network
 }
 
+# as_f12 runs a program with the settings and the rights of the F12 in the container.
+as_f12() {
+	# shellcheck disable=SC2016 # the shell in the container fills these in
+	pct exec "$ctid" -- sh -c 'set -a && . /etc/f12/f12.env && exec setpriv --reuid f12 --regid f12 --init-groups "$@"' as_f12 "$@"
+}
+
+# go_back runs when a refresh did not work, whatever the reason.
+go_back() {
+	local -a back=(pct rollback "$ctid" "$undo")
+	if [ -n "$restore_to" ]; then
+		back=(pct restore "$ctid" "$undo" --storage "$restore_to" --force 1)
+		say "Going back to the backup $undo. This takes some minutes; do not close this window"
+		pct stop "$ctid" >/dev/null 2>&1
+	else
+		say "Going back to the snapshot $undo"
+	fi
+	if "${back[@]}" >/dev/null && { [[ $(pct status "$ctid") == *running* ]] || pct start "$ctid"; }; then
+		say "Container $ctid is as it was before. The reason is above"
+	else
+		printf 'f12-lxc: this did not work either. Try it again: pct stop %s; %s; pct start %s\n' "$ctid" "${back[*]}" "$ctid" >&2
+	fi
+}
+
+# make_way_back makes a snapshot, or a backup where Proxmox cannot do that: on some storages, and with folders of the host.
+make_way_back() {
+	local at
+	at=before-refresh-$(date +%Y%m%d-%H%M%S)
+	[ "$way_back" = yes ] || { say "Without a snapshot or a backup, as you asked" && return; }
+	say "Making the snapshot $at"
+	if pct snapshot "$ctid" "$at" --description "Before f12-lxc.sh refresh" >"$work/snapshot.log" 2>&1; then
+		undo=$at
+		return
+	fi
+	say "This container cannot have a snapshot ($(tail -1 "$work/snapshot.log")), so it gets a backup"
+	make_backup
+}
+
+backups() { pvesm list "$backup_storage" --content backup --vmid "$ctid" | awk 'NR > 1 { print $1 }' | sort; }
+
+make_backup() {
+	local root
+	[ -n "$(pvesm status --content backup --enabled 1 | awk 'NR > 1 && $3 == "active"')" ] ||
+		fail "no storage of this Proxmox host takes backups, so nothing was changed. Allow backups on one under Datacenter > Storage, or use --without-backup if you have one elsewhere"
+	choose_storage backup_storage "Storage for the backup, which is the way back if something goes wrong" backup
+	root=$(pct config "$ctid" | sed -n 's/^rootfs: \([^:,]*\):.*/\1/p')
+	[ -n "$root" ] || fail "cannot see on which storage container $ctid is, so nothing was changed"
+	backups >"$work/backups"
+	say "Making a backup on $backup_storage. This takes some minutes; sites can stop for a moment"
+	# --remove 0: older backups stay, whatever the storage says about that.
+	vzdump "$ctid" --storage "$backup_storage" --mode snapshot --compress zstd --remove 0 --notes-template "Before f12-lxc.sh refresh" >"$work/backup.log" 2>&1 ||
+		{ tail -5 "$work/backup.log" >&2 && fail "the backup did not work, so nothing was changed"; }
+	undo=$(backups | comm -13 "$work/backups" - | tail -1)
+	[ -n "$undo" ] || fail "cannot find the new backup on $backup_storage, so nothing was changed"
+	restore_to=$root
+}
+
+# lost prints the sites that answered before and do not any more. A site that was down before does not count.
+lost() { awk 'NR == FNR { before[$2] = $1; next } { after[$2] = $1 } END { for (s in before) if (before[s] > 0 && before[s] < 500 && (after[s] + 0 == 0 || after[s] >= 500)) print s }' "$work/before" "$work/after" | sort; }
+
+# still_answers waits until F12 and its sites work again. After a start, F12 has to look first which servers are there.
+still_answers() {
+	say "Looking whether F12 and its sites answer"
+	for _ in $(seq 30); do
+		if as_f12 /opt/f12/current/bin/f12-launcher health >/dev/null 2>&1 &&
+			pct exec "$ctid" -- /usr/local/bin/f12 sites >"$work/after" 2>/dev/null && [ -z "$(lost)" ]; then
+			return
+		fi
+		sleep 2
+	done
+	[ ! -s "$work/after" ] || lost | sed 's/^/  does not answer any more: /' >&2
+	fail "F12 or some of its sites do not answer after the refresh"
+}
+
+# refresh brings an older container to what a new one would be. Settings, certificates and the address stay.
+refresh() {
+	local mode helper=no
+	pct exec "$ctid" -- test -f /etc/f12/f12.env || fail "there is no running F12 in container $ctid"
+	mode=$(pct exec "$ctid" -- sed -n 's/^F12_MODE=//p' /etc/f12/f12.env)
+	if [ "$ask" = yes ]; then
+		dialog --yes-button Refresh --no-button Cancel --defaultno --yesno "Refresh container $ctid?
+
+It gets the latest F12 and all updates of Debian, loses everything that F12 does not need, and restarts. Sites on it are away for a moment, unless another host shares the address.
+
+This also removes the SSH server and programs that you installed there. Settings, certificates and the address stay.$([ "$mode" != data-plane ] || printf '\n\nThis one only carries traffic: refresh its control host first.')" 20 76
+	fi
+	fetch
+	say "Asking the sites, to compare later"
+	# shellcheck disable=SC2016 # the shell in the container fills these in
+	in_package sh -c 'set -a && . /etc/f12/f12.env && exec /root/f12-package/lib/f12 sites' >"$work/before" 2>"$work/sites.log" ||
+		{ tail -3 "$work/sites.log" >&2 && fail "cannot ask the sites, so nothing was changed. F12 has to run there, and refresh needs version 0.1.6 or later"; }
+	if pct exec "$ctid" -- test -S /run/f12-base.sock; then helper=yes; fi
+	make_way_back
+	say "Updating Debian"
+	upgrade_debian || { tail -20 "$work/apt.log" >&2 && fail "Debian could not be updated"; }
+	install_package
+	harden pct exec "$ctid" -- /opt/f12/current/harden.sh
+	[ "$helper" = yes ] || pct exec "$ctid" -- /opt/f12/current/bin/f12-launcher base automatic-on
+	still_answers
+	say "Done. $(grep -c . "$work/before" || true) site names were compared, and none was lost"
+	[ -z "$restore_to" ] || say "The backup before it is $undo. Delete it when you do not need it any more: pvesm free $undo"
+	[ -n "$restore_to" ] || [ -z "$undo" ] || say "The snapshot takes more and more space. Delete it in some days: pct delsnapshot $ctid $undo"
+	undo=''
+}
+
 install_package() {
 	local mode=aio
 	case $role in control) mode=control-plane ;; proxy) mode=data-plane ;; esac
@@ -533,7 +658,11 @@ if [ "$action" = share ]; then
 	share "$shared"
 	exit 0
 fi
-choose
+if [ "$action" = create ]; then choose; fi
+if [ "$action" = refresh ]; then
+	refresh
+	exit 0
+fi
 fetch
 create
 harden in_package /root/f12-package/harden.sh

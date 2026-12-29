@@ -3,6 +3,8 @@ package compile
 // The attack filter: Coraza in a dynamic module, idle until a site switches it on.
 
 import (
+	"maps"
+
 	"google.golang.org/protobuf/types/known/anypb"
 	"google.golang.org/protobuf/types/known/wrapperspb"
 
@@ -71,4 +73,15 @@ func (c *compiler) packs() []rulepack.Ref {
 		}
 	}
 	return nil
+}
+
+// schemas lists the JSON Schemas that the sites use.
+func (c *compiler) schemas() map[string][]byte {
+	out := map[string][]byte{}
+	for _, s := range c.Config.Sites {
+		if s.Enabled && s.WAF.Mode != model.WAFOff && c.WAF.Available() {
+			maps.Copy(out, waf.Schemas(c.Config.EndpointList(s.WAF.EndpointsID)))
+		}
+	}
+	return out
 }

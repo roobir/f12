@@ -9,6 +9,7 @@ import (
 
 	"github.com/roobir/f12/internal/auth"
 	"github.com/roobir/f12/internal/hosts"
+	"github.com/roobir/f12/internal/openapi"
 	"github.com/roobir/f12/internal/store"
 	"github.com/roobir/f12/internal/xds"
 )
@@ -35,7 +36,7 @@ func version(seq int64) string { return "version " + strconv.FormatInt(seq, 10) 
 
 func (s *Server) putObjects(r *http.Request) (string, any, error) {
 	var in []store.Object
-	if err := decode(r, &in); err != nil {
+	if err := decodeUpTo(r, &in, 2*openapi.MaxFile); err != nil { // a list of endpoints can have many schemas
 		return "", nil, err
 	}
 	if len(in) == 0 {

@@ -82,6 +82,11 @@ func (c *Config) Validate() error {
 		apps[a.ID] = true
 		a.validate(checker{"apps", a.ID, a.Name, &out})
 	}
+	endpoints := map[string]bool{}
+	for _, l := range c.Endpoints {
+		endpoints[l.ID] = true
+		l.validate(checker{"endpoints", l.ID, l.Name, &out})
+	}
 	scripts := map[string]bool{}
 	for _, s := range c.Scripts {
 		scripts[s.ID] = true
@@ -98,7 +103,7 @@ func (c *Config) Validate() error {
 		k.check(pools[s.PoolID], "poolId", "choose a pool")
 		k.check(s.RewriteID == "" || rewrites[s.RewriteID], "rewriteId", "the rewrite profile no longer exists")
 		k.check(s.TLSID == "" || tls[s.TLSID], "tlsId", "the TLS profile no longer exists")
-		s.WAF.validate(k, s.Kind, profiles, apps)
+		s.WAF.validate(k, s.Kind, profiles, apps, endpoints)
 		s.SignIn.validate(k, s.Kind, providers)
 		s.validateScripts(k, scripts)
 		s.validate(k, pools, hosts, ports)

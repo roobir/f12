@@ -11,7 +11,9 @@ import (
 	"github.com/roobir/f12/internal/waf"
 )
 
-func rules(t *testing.T) waf.Filter {
+func rules(t *testing.T) waf.Filter { t.Helper(); return rulesFor(t) }
+
+func rulesFor(t testing.TB) waf.Filter {
 	t.Helper()
 	dir := os.Getenv("F12_RULES")
 	if dir == "" {

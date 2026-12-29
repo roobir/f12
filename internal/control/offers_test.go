@@ -20,14 +20,18 @@ import (
 )
 
 // fleet is other hosts that accept everything.
-type fleet struct{ offers map[string][]byte }
+type fleet struct {
+	offers map[string][]byte
+	old    []string
+}
 
 func (f *fleet) Groups(context.Context) ([]string, error) {
 	return []string{"dmz", model.DefaultGroup}, nil
 }
-func (f *fleet) Offer(o map[string][]byte)              { f.offers = o }
-func (f *fleet) Try(context.Context, hosts.Trial) error { return nil }
-func (f *fleet) Confirm(context.Context) error          { return nil }
+func (f *fleet) Offer(o map[string][]byte)                       { f.offers = o }
+func (f *fleet) Try(context.Context, hosts.Trial) error          { return nil }
+func (f *fleet) Older(context.Context, string) ([]string, error) { return f.old, nil }
+func (f *fleet) Confirm(context.Context) error                   { return nil }
 
 func TestTheEdgeLearnsNothingInternal(t *testing.T) {
 	box, err := secrets.New([]byte(strings.Repeat("k", 32)))
@@ -89,5 +93,18 @@ func TestTheEdgeLearnsNothingInternal(t *testing.T) {
 	}
 	if bytes.Contains(raw.Resources, []byte("wiki")) || bytes.Contains(raw.Resources, keys["wiki"]) || strings.Contains(string(all), "wiki") {
 		t.Error("the edge learns about internal sites")
+	}
+}
+
+func TestSchemasNeedNewHosts(t *testing.T) {
+	c := &Controller{fleet: &fleet{old: []string{"edge"}}}
+	cfg := &model.Config{Sites: []model.Site{{ID: "s", Name: "shop", Enabled: true, WAF: model.SiteWAF{Mode: model.WAFBlock, EndpointsID: "l"}}},
+		Endpoints: []model.EndpointList{{ID: "l", Schemas: map[string]json.RawMessage{"a": json.RawMessage(`{}`)}, Endpoints: []model.Endpoint{{Path: "/", Body: &model.Body{Schema: "a"}}}}}}
+	if err := c.checkSchemas(t.Context(), cfg); err == nil || !strings.Contains(err.Error(), "update edge first") {
+		t.Errorf("%v", err)
+	}
+	cfg.Endpoints[0].Endpoints[0].Body = nil
+	if err := c.checkSchemas(t.Context(), cfg); err != nil {
+		t.Errorf("without schemas: %v", err)
 	}
 }

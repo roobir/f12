@@ -35,7 +35,9 @@ type Status struct {
 	Automatic bool      `json:"automatic"`
 	// Stale are services that still run on files that an update replaced. A restart ends that.
 	Stale []string `json:"stale,omitempty"`
-	Job   *Job     `json:"job,omitempty"` // the last one, or the one that runs
+	// Loose says that this container still has the programs of a general system, which F12 does not need.
+	Loose bool `json:"loose,omitempty"`
+	Job   *Job `json:"job,omitempty"` // the last one, or the one that runs
 }
 
 // Security counts updates that close a gap.

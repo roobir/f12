@@ -39,6 +39,8 @@ type Fleet interface {
 	Try(ctx context.Context, t hosts.Trial) error
 	Offer(byGroup map[string][]byte)
 	Confirm(ctx context.Context) error
+	// Older lists the hosts that run something before a version.
+	Older(ctx context.Context, version string) ([]string, error)
 }
 
 // Controller serialises every change to the running configuration.
@@ -128,11 +130,10 @@ func (c *Controller) publish(ctx context.Context, cfg *model.Config, watch time.
 	if err := waf.Check(cfg, c.filter()); err != nil {
 		return nil, err
 	}
-	if err := c.checkSignIn(ctx, cfg); err != nil {
-		return nil, err
-	}
-	if err := c.checkCrowdSec(ctx, cfg); err != nil {
-		return nil, err
+	for _, check := range []func(context.Context, *model.Config) error{c.checkSignIn, c.checkCrowdSec, c.checkSchemas} {
+		if err := check(ctx, cfg); err != nil {
+			return nil, err
+		}
 	}
 	var snap *store.Snapshot
 	err := c.tryWith(ctx, cfg, watch, func(ctx context.Context) (err error) {

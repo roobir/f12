@@ -20,6 +20,8 @@ export type BaseStatus = {
   automatic: boolean;
   /** Services that still run on files that an update replaced. */
   stale?: string[];
+  /** A container that still has the programs of a general system. */
+  loose?: boolean;
   job?: BaseJob;
 };
 export type HostBase = {

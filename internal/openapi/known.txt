@@ -1,0 +1,143 @@
+# Endpoints of well-known apps, as a start. Written from their public documentation; every one starts in learning.
+# "= id name" begins an app. A line has methods, a path and what may be sent: json, form, any, or a content type; nothing refuses a body.
+# {name:type} gives a part of the path a type.
+# Every path also needs GET: the most specific path decides about methods, and people open the page of a form before they send it.
+
+= wordpress WordPress
+GET /*
+GET,POST / form
+GET,POST /wp-login.php form
+GET,POST /wp-comments-post.php form
+GET,POST /wp-cron.php form
+GET /wp-admin/*
+POST /wp-admin/* form
+GET,POST /wp-admin/admin-ajax.php form
+GET,POST /wp-admin/async-upload.php form
+GET,OPTIONS /wp-json/*
+POST,PUT,PATCH,DELETE /wp-json/* json form any
+GET /wp-content/*
+GET /wp-includes/*
+
+= webdav Nextcloud
+GET /*
+GET /index.php/*
+POST,PUT,PATCH,DELETE /index.php/* json form
+GET,POST /login form json
+GET,POST /login/* form json
+GET,POST,PUT,PATCH,DELETE /apps/* json form any
+GET,POST,PUT,DELETE /settings/* json form any
+GET,POST,PUT,PATCH,DELETE /ocs/* json form
+GET,POST,PUT,PATCH,DELETE /core/* json form any
+GET,PUT,POST,DELETE,OPTIONS,PROPFIND,PROPPATCH,REPORT,SEARCH,MKCOL,MKCALENDAR,COPY,MOVE,LOCK,UNLOCK /remote.php/* any
+GET,PUT,POST,DELETE,OPTIONS,PROPFIND,PROPPATCH,REPORT,MKCOL,COPY,MOVE,LOCK,UNLOCK /public.php/* any
+GET /s/{token}
+GET,POST /s/{token}/* form
+GET /.well-known/*
+GET,PROPFIND /.well-known/caldav any
+GET,PROPFIND /.well-known/carddav any
+GET /status.php
+
+= git Forgejo or Gitea
+GET /*
+GET,POST /user/login form
+GET,POST /user/* form json
+GET,POST /{owner}/{repo}/* form json any
+GET,POST /{owner} form
+GET,POST /repo/* form
+GET,POST /org/* form
+GET,POST /admin/* form
+GET,POST /-/* form json
+GET /api/v1/*
+POST,PUT,PATCH,DELETE /api/v1/* json form any
+GET,POST /login/oauth/* form json
+GET,POST /{owner}/{repo}/git-upload-pack application/x-git-upload-pack-request
+GET,POST /{owner}/{repo}/git-receive-pack application/x-git-receive-pack-request
+GET,POST,PUT /{owner}/{repo}/info/lfs/* any
+GET,HEAD /v2/*
+POST,PUT,PATCH,DELETE /v2/* any
+GET,PUT,POST,PATCH,DELETE /api/packages/* any
+GET,POST /api/actions/* any
+
+= registry Container registry
+GET /v2
+GET /v2/*
+POST,PUT,PATCH,DELETE /v2/* any
+GET,POST /service/token form
+GET /token
+
+= ai Open WebUI, Ollama
+GET /*
+GET /api/*
+POST,PUT,DELETE /api/* json form
+GET,POST /ollama/* json
+GET,POST /openai/* json
+GET,POST /v1/* json form
+GET,POST /ws/* any
+GET,POST /oauth/* form json
+GET,HEAD,POST /api/blobs/{digest} any
+
+= grafana Grafana
+GET /*
+GET,POST /login json
+GET /logout
+GET /api/*
+POST,PUT,PATCH,DELETE /api/* json
+GET,POST /api/ds/query json
+GET /api/live/ws
+GET,POST,PUT,PATCH,DELETE /apis/* json any
+GET /public/*
+GET /d/{uid}
+GET /d/{uid}/{name}
+GET /d-solo/{uid}/{name}
+GET /render/*
+
+= portainer Portainer
+GET /
+GET /*
+GET,POST /api/auth json
+GET /api/*
+POST,PUT,PATCH,DELETE /api/* json form any
+GET /api/websocket/*
+
+= n8n n8n
+GET /*
+GET,POST /rest/login json
+GET /rest/*
+POST,PUT,PATCH,DELETE /rest/* json form
+GET,POST,PUT,PATCH,DELETE /api/v1/* json
+GET,POST,PUT,PATCH,DELETE /webhook/* any
+GET,POST,PUT,PATCH,DELETE /webhook-test/* any
+GET,POST /webhook-waiting/* any
+GET,POST /form/* form
+
+= homeassistant Home Assistant
+GET /
+GET /*
+GET,POST /auth/* json form
+GET /api/websocket
+GET /api/*
+POST /api/* json form any
+DELETE /api/* json
+GET,POST /api/webhook/* any
+
+= proxmox Proxmox VE
+GET /
+GET /pve2/*
+GET /novnc/*
+GET /xtermjs/*
+GET /proxmoxlib.js
+GET /favicon.ico
+GET,POST /api2/{format}/access/ticket form json
+GET /api2/*
+POST,PUT,DELETE /api2/* form json
+GET /pve-docs/*
+
+= bookstack BookStack
+GET /*
+GET,POST /login form
+GET,POST /logout form
+POST /* form json
+GET /api/*
+POST,PUT,DELETE /api/* json form
+GET,POST,PUT /ajax/* json form
+GET /uploads/*

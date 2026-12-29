@@ -1,9 +1,11 @@
 // The configuration objects, field for field as in internal/model.
 import type { CrowdSec } from "./crowdsec";
+import type { EndpointList } from "./endpoints";
 import type { IdentityProvider, SiteSignIn } from "./identity";
 import type { PatchChoices } from "./patches";
 import type { App, SiteWAF, WAFProfile } from "./waf";
 
+export type { Endpoint, EndpointBody, EndpointList, Parameter } from "./endpoints";
 export type { App, AppPart, Exclusion, SiteWAF, WAFProfile } from "./waf";
 
 export type MemberState = "enabled" | "drain" | "offline";
@@ -134,6 +136,7 @@ export type Bodies = {
   tls: TLSProfile;
   waf: WAFProfile;
   apps: App;
+  endpoints: EndpointList;
   scripts: Script;
   identity: IdentityProvider;
   settings: Settings;

@@ -67,5 +67,8 @@ func onlyPatches(s model.Site, p model.WAFProfile, f Filter) string {
 			lines = append(lines, exclude(100001+i, e))
 		}
 	}
+	known, _ := endpoints(s, f.endpoints(s), f.Schemas)
+	lines = append(lines, known...)
+	lines = append(lines, f.record(s))
 	return strings.Join(append(lines, f.Patches[s.WAF.Patches]), "\n")
 }

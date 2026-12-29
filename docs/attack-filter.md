@@ -87,6 +87,26 @@ A virtual patch stops the attack on one known vulnerability, such as a CVE in Wo
 
 Most come from the [CrowdSec hub](https://github.com/crowdsecurity/hub) (MIT licence). CrowdSec itself is not needed.
 
+## Rules of F12's own
+
+The Core Rule Set at level 1 overlooks some kinds of attacks, and higher levels stop many ordinary requests. So F12 adds a few rules, numbers
+200030 to 200041: scripts that call a function in an unusual way, databases without SQL, searches in a directory (LDAP), mail servers,
+templates, commands after the end of another one, and commands and SQL in headers that start with `X-`. Each looks for the form of an attack,
+decides alone, and works at every level. If one stops something normal, make an exception as for any other rule.
+
+## Attacks in base64
+
+Some attacks hide their text in base64, and an app that decodes it gets the attack. F12 looks at parameters, cookies and the last part of the address. If they are readable text in base64, it
+searches what is inside with the rules of level 1. At first it only reports what it finds, marked "(in base64)" under **Attacks**: some apps
+send code or XML in this way, such as a sign-in with SAML. In a **filter profile**, set **Attacks written in base64** to count like any other when
+some days show no harmless requests, or switch it off.
+
+If you know which field is base64, say so in a [list of endpoints](endpoints.md). All rules of the site then search it, and it counts at once.
+
+## Endpoints
+
+The filter looks for what is bad. With a [list of endpoints](endpoints.md), a site also says what is good, and can refuse everything else.
+
 ## Apps
 
 Their normal requests look like attacks: synchronising uses commands that websites do not have, and a stored file or a commit can

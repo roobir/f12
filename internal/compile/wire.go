@@ -19,6 +19,8 @@ type wire struct {
 	Resources []byte         `json:"resources"` // a DiscoveryResponse with every resource except endpoints
 	Pools     []model.Pool   `json:"pools"`     // only what Endpoints needs
 	Rules     []rulepack.Ref `json:"rules,omitempty"`
+	// Schemas are files by name, see package schemas. A host older than 0.1.6 ignores them.
+	Schemas map[string][]byte `json:"schemas,omitempty"`
 }
 
 // Marshal encodes everything but the endpoints, which the receiving host works out from pools.
@@ -38,7 +40,7 @@ func (o *Output) Marshal(pools []model.Pool) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	out := wire{Resources: raw, Rules: o.Rules}
+	out := wire{Resources: raw, Rules: o.Rules, Schemas: o.Schemas}
 	for _, p := range pools {
 		out.Pools = append(out.Pools, model.Pool{ID: p.ID, Members: p.Members, MinActive: p.MinActive})
 	}
@@ -55,7 +57,7 @@ func Unmarshal(raw []byte) (*Output, []model.Pool, error) {
 	if err := proto.Unmarshal(in.Resources, &all); err != nil {
 		return nil, nil, err
 	}
-	out := &Output{Rules: in.Rules}
+	out := &Output{Rules: in.Rules, Schemas: in.Schemas}
 	into := map[string]*[]proto.Message{resource.ClusterType: &out.Clusters, resource.ListenerType: &out.Listeners,
 		resource.RouteType: &out.Routes, resource.SecretType: &out.Secrets}
 	for _, a := range all.GetResources() {

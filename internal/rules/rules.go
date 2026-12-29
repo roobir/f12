@@ -14,6 +14,7 @@ import (
 	"github.com/roobir/f12/internal/patch"
 	"github.com/roobir/f12/internal/release"
 	"github.com/roobir/f12/internal/rulepack"
+	"github.com/roobir/f12/internal/schemas"
 	"github.com/roobir/f12/internal/store"
 	"github.com/roobir/f12/internal/waf"
 )
@@ -101,7 +102,7 @@ func (s *Service) Installation(ctx context.Context) (waf.Installation, error) {
 }
 
 func (s *Service) installation(ctx context.Context, st store.RuleState) (waf.Installation, error) {
-	out := waf.Installation{Socket: s.Socket, Patches: s.Patches()}
+	out := waf.Installation{Socket: s.Socket, Patches: s.Patches(), Schemas: schemas.Dir(s.Dir)}
 	var err error
 	if out.Active, err = s.install(ctx, st.Active); err != nil || st.Staged == "" {
 		return out, err

@@ -64,7 +64,7 @@ func (r *rig) runAgent(code string) (stop func()) {
 		r.t.Fatal(err)
 	}
 	found := &attack.Buffer{}
-	a, err := agent.New(agent.Options{DataDir: r.dir, Copy: agent.NewCopy(r.dir, box), RulesDir: filepath.Join(r.dir, "agent-rules"), Machine: standby.Host{AdminSocket: engine.AdminSocket(r.dir)}, HTTPS: served.Address("", r.https), Node: engine.LocalNode, Version: "0.1.0", Engine: "0.1.0",
+	a, err := agent.New(agent.Options{DataDir: r.dir, Copy: agent.NewCopy(r.dir, box), RulesDir: filepath.Join(r.dir, "agent-rules"), Machine: standby.Host{AdminSocket: engine.AdminSocket(r.dir)}, HTTPS: served.Address("", r.https), Node: engine.LocalNode, Version: "0.1.6", Engine: "0.1.6",
 		Attacks: found, Blocklist: r.keeper(), Code: func() (string, error) { return code, nil }}, x)
 	if err != nil {
 		r.t.Fatal(err)

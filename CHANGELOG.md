@@ -5,6 +5,29 @@ the versions follow [SemVer](https://semver.org).
 
 ## [Unreleased]
 
+## [0.1.6] - 2026-12-29
+
+**Say what an app answers to, and refuse everything else.** Install it from **System > Check for updates**, without interrupting traffic.
+Update the other hosts too, under **System > Versions of the hosts**: lists of endpoints need 0.1.6 on all of them.
+
+### Added
+- **Protection > Endpoints:** lists of the addresses that an app answers to, with methods, parameters, types and sizes of content, and JSON schemas.
+  A site with a list reports or refuses everything else, in addition to the attack filter. Each endpoint can learn first
+- **Import OpenAPI:** makes such a list from the description of an API (OpenAPI 3 or Swagger 2, JSON or YAML)
+- **Suggest endpoints from traffic:** F12 proposes a list from what people use, from networks that you choose. It writes down names, lengths and
+  types, never a value
+- Ready-made lists for the eleven built-in apps, to copy and complete
+- **Attacks in base64:** F12 looks inside values that are readable text in base64. It only reports them until you choose otherwise in the filter profile
+- Twelve rules of F12's own, for attacks that level 1 of the Core Rule Set does not know: commands for mail servers, changed searches in
+  a directory, templates, databases without SQL, and commands and SQL in headers of an app. They refuse at every level, and exceptions work for them
+- `f12-lxc.sh refresh ID` brings an older Proxmox container to what a new one is, and goes back if a site stops answering: to a
+  snapshot, or to a backup where the storage has no snapshots. **System >
+  Base system** says which containers need it
+- `f12 sites` asks every site through the proxy of this host, and prints the status of each
+
+### Changed
+- The sign-in page shows what F12 does: traffic comes in, some of it ends at the logo, and the rest goes on to the servers
+
 ## [0.1.5] - 2026-12-29
 
 **Virtual patches against known vulnerabilities, apps of your own, and updates of Debian.** Install it from **System > Check for updates**,
