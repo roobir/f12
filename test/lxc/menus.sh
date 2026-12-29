@@ -37,7 +37,7 @@ menus() {
 	printf '%s\n' "$@" >"$FAKE/answers"
 	if python3 -c 'import os, pty, sys; sys.exit(os.WEXITSTATUS(pty.spawn(sys.argv[1:])))' \
 		bash "$script" --package "$script" ${options[@]+"${options[@]}"} >"$FAKE/out" </dev/null; then wrong "it was not cancelled"; fi
-	grep -q "nothing was created" "$FAKE/out" || wrong "no reason given"
+	grep -q "nothing was changed" "$FAKE/out" || wrong "no reason given"
 	if grep -q '^pct create' "$FAKE/calls"; then wrong "a container was created"; fi
 }
 shows() { grep -qF -- "$1" "$FAKE/screens" || wrong "expected \"$1\""; }
@@ -91,3 +91,22 @@ menus "--role aio --shared 192.0.2.20" quick local local vmbr1
 hides "What do you want to set up?"
 shows "Shared     192.0.2.20"
 echo "ok    extra proxy, settings only, and options instead of menus"
+
+cat >"$FAKE/bin/pct" <<'PCT'
+#!/bin/sh
+echo "pct $*" >>"$FAKE/calls"
+case $* in
+list) printf 'VMID Status Lock Name\n120 running f12\n121 running files\n122 stopped f12-old\n123 running f12-b\n' ;;
+"config 121") echo "description: files" ;;
+config*) echo "description: F12 reverse proxy (aio). Administration%3A port 8181" ;;
+exec*sed*) echo data-plane ;;
+esac
+PCT
+menus "" refresh 123
+shows "Bring an F12 container that you have up to date"
+shows "Which container? 10 76 2 120"
+hides "files"
+shows "Refresh container 123?"
+shows "refresh its control host first"
+if grep -qE '^pct (snapshot|push|reboot)' "$FAKE/calls"; then wrong "a cancelled refresh did something"; fi
+echo "ok    refresh offers only running containers with F12, and asks first"

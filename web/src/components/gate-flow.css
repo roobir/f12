@@ -1,0 +1,37 @@
+/* Dots that run along the lines of the sign-in page. A dash without length and with round ends is a dot.
+   Every line moves 72 pixels in 2.4 seconds, so what comes in is as fast as what goes out. */
+.gate-flow .dots {
+  stroke-width: 5;
+  stroke-linecap: round;
+  stroke-dasharray: 0 72;
+  animation: gate-flow 2.4s linear infinite;
+  --step: -72px;
+}
+.gate-flow .refused {
+  stroke-dasharray: 0 360;
+  stroke-dashoffset: -36px; /* between two others */
+  animation-duration: 12s;
+  --step: -396px;
+}
+/* Each server gets every third one. */
+.gate-flow .onward {
+  stroke-dasharray: 0 216;
+  animation-duration: 7.2s;
+  --step: -216px;
+}
+.gate-flow .onward:nth-of-type(8) {
+  animation-delay: -2.4s;
+}
+.gate-flow .onward:nth-of-type(9) {
+  animation-delay: -4.8s;
+}
+@keyframes gate-flow {
+  to {
+    stroke-dashoffset: var(--step);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .gate-flow .dots {
+    animation: none;
+  }
+}

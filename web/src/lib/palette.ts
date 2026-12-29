@@ -11,6 +11,7 @@ const kinds = [
   ["rewrites", "Host rewrite"],
   ["scripts", "Script"],
   ["apps", "App"],
+  ["endpoints", "Endpoints"],
   ["tls", "TLS profile"],
   ["waf", "Filter profile"],
   ["identity", "Sign-in provider"],
@@ -20,6 +21,7 @@ const kinds = [
 const also: Record<string, string> = {
   "/appearance": "colours colors theme dark light",
   "/about": "version licence license help documentation",
+  "/endpoints": "openapi swagger api schema allowed urls positive security",
   "/syslog": "siem log export splunk forward",
   "/system": "update password export import",
 };

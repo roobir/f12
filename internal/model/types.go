@@ -13,6 +13,8 @@ type Config struct {
 	Scripts  []Script         `json:"scripts,omitempty"`
 	// Apps are those that people described themselves, beside BuiltInApps.
 	Apps []App `json:"apps,omitempty"`
+	// Endpoints describe what apps answer to.
+	Endpoints []EndpointList `json:"endpoints,omitempty"`
 	// Identity lists where visitors can sign in.
 	Identity []IdentityProvider `json:"identity,omitempty"`
 	Settings Settings           `json:"settings"`

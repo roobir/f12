@@ -8,7 +8,8 @@ const draft = {
   sites: [create("sites", { name: "wiki", hostnames: ["docs.test"] }), create("sites", { name: "docs" })],
   pools: [create("pools", { name: "Docs servers" })],
 } as unknown as Draft;
-for (const kind of ["monitors", "rewrites", "scripts", "tls", "waf", "apps", "identity"] as const) draft[kind] = [];
+for (const kind of ["monitors", "rewrites", "scripts", "tls", "waf", "apps", "endpoints", "identity"] as const)
+  draft[kind] = [];
 const labels = (typed: string, view: "quick" | "enterprise" = "enterprise") =>
   find(entries(draft, view, "admin"), typed).map((e) => e.label);
 

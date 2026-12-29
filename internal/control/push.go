@@ -13,6 +13,7 @@ import (
 	"github.com/roobir/f12/internal/engine"
 	"github.com/roobir/f12/internal/model"
 	"github.com/roobir/f12/internal/resolver"
+	"github.com/roobir/f12/internal/schemas"
 	"github.com/roobir/f12/internal/xds"
 )
 
@@ -91,6 +92,9 @@ func (c *Controller) pushLocal(ctx context.Context, cfg *model.Config, certs []c
 	}
 	ctx, cancel := context.WithTimeout(ctx, max(wait, time.Millisecond))
 	defer cancel()
+	if err := schemas.Install(c.filter().Schemas, out.Schemas); err != nil {
+		return err
+	}
 	err = c.xds.Push(ctx, engine.LocalNode, out)
 	c.setMessage("")
 	if wait == 0 && errors.Is(err, xds.ErrUnconfirmed) {

@@ -86,7 +86,11 @@ func (s *Store) AddLocalAttacks(ctx context.Context, events []attack.Event) erro
 
 // AddAttacks stores events that a host saw.
 func (s *Store) AddAttacks(ctx context.Context, node string, events []attack.Event) error {
-	return inTx(ctx, s.events, func(tx *txn) error {
+	learn := func() {}
+	if s.Learned != nil {
+		events, learn = s.Learned.Sort(events)
+	}
+	err := inTx(ctx, s.events, func(tx *txn) error {
 		for _, e := range events {
 			raw, err := json.Marshal(e)
 			if err != nil {
@@ -104,6 +108,10 @@ func (s *Store) AddAttacks(ctx context.Context, node string, events []attack.Eve
 		}
 		return trimAttacks(ctx, tx, maxEventBytes)
 	})
+	if err == nil {
+		learn()
+	}
+	return err
 }
 
 func addAttack(ctx context.Context, tx *txn, node string, e attack.Event, raw []byte) error {

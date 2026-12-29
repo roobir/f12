@@ -84,6 +84,10 @@ func (p *proxy) apply(ctx context.Context, version string, body []byte, get sour
 		p.judge(version, err)
 		return nil
 	}
+	if err := p.place(out.Schemas); err != nil {
+		p.judge(version, err)
+		return nil
+	}
 	next := &settings{version, body, out, pools}
 	err = p.push(ctx, next, confirmWithin)
 	if err == nil || errors.Is(err, xds.ErrUnconfirmed) {

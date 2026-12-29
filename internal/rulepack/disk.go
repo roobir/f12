@@ -22,12 +22,16 @@ type Installed struct {
 	Configs []string
 	// Loud are rules that write to the error log unless told otherwise, with the whole address.
 	Loud []int
+	// Arguments are the rules that search the values of parameters.
+	Arguments []int
+	// Copies are rules that only report, see copies.go.
+	Copies string
 }
 
 // Open reads the rules in a directory that is laid out like a pack on disk.
 func Open(ref Ref, dir string) (Installed, error) {
 	files, err := readRules(filepath.Join(dir, rulesDir))
-	return Installed{Ref: ref, Dir: dir, Configs: configs(files), Loud: loud(files)}, err
+	return Installed{Ref: ref, Dir: dir, Configs: configs(files), Loud: loud(files), Arguments: arguments(files), Copies: copies(files, filepath.Join(dir, rulesDir))}, err
 }
 
 // Paths returns the files with rules. The firewall gets each by name: it would accept a pattern that
@@ -64,7 +68,7 @@ func Find(root string, ref Ref) (Installed, error) {
 	if digest(sums) != ref.Digest {
 		return Installed{}, fmt.Errorf("the files of rules %s are damaged", ref.Version)
 	}
-	i.Configs, i.Loud = configs(files), loud(files)
+	i.Configs, i.Loud, i.Arguments, i.Copies = configs(files), loud(files), arguments(files), copies(files, filepath.Join(i.Dir, rulesDir))
 	return i, nil
 }
 

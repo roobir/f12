@@ -46,7 +46,7 @@ A manifest is valid for 180 days. Sign again with the same version if a release 
 `test/lxc/shared.sh PACKAGE` runs two hosts with one address and a real Keepalived, and counts the requests that fail while the address moves.
 `test/lxc/run.sh PACKAGE KEYTOOL` installs, updates and breaks F12 on the machine it runs on, with stand-ins for the commands of
 Proxmox. Use a virtual machine that you can throw away. `test/lxc/lxc-pct.sh` uses real LXC containers made from the template of Proxmox instead,
-which also shows the updates of Debian and what `harden` leaves. What none of them shows is Proxmox itself: also create one real container.
+which also shows the updates of Debian and what `harden` leaves, and `refresh ID` with its way back. What none of them shows is Proxmox itself: also create one real container.
 `test/upgrade/run.sh` tests the images, including one container, two containers and several hosts with PostgreSQL.
 
 ## New firewall rules

@@ -17,16 +17,16 @@ import (
 func TestSecretsAreHidden(t *testing.T) {
 	for data, want := range map[string][2]string{
 		"Matched Data: <script found within ARGS:q: <script>alert(1)</script>":           {"ARGS:q", "<script>alert(1)</script>"},
-		"Matched Data: x found within ARGS:password: hunter2' or 1=1":                    {"ARGS:password", hidden},
-		"Matched Data: x found within ARGS_POST:json.user.apiKey: abc":                   {"ARGS_POST:json.user.apiKey", hidden},
-		"Matched Data: x found within REQUEST_COOKIES:sid: abc":                          {"REQUEST_COOKIES:sid", hidden},
-		"Matched Data: x found within REQUEST_HEADERS:Authorization: Bearer abc":         {"REQUEST_HEADERS:Authorization", hidden},
-		"Matched Data: x found within REQUEST_URI: /a?access_token=abc&q=1":              {"REQUEST_URI", "/a?access_token=" + hidden + "&q=1"},
-		`Matched Data: x found within REQUEST_BODY: {"password":"a b c","q":"<script>"}`: {"REQUEST_BODY", `{"password":` + hidden + `,"q":"<script>"}`},
-		"Matched Data: x found within REQUEST_HEADERS:X-Auth: abc":                       {"REQUEST_HEADERS:X-Auth", hidden},
-		"Matched Data: x found within REQUEST_COOKIES: sid=abc":                          {"REQUEST_COOKIES", hidden},
-		"Matched Data: x found within ARGS:password: a found within ARGS:q: b":           {"ARGS:password", hidden},
-		"/login?pwd=hunter2": {"", "/login?pwd=" + hidden},
+		"Matched Data: x found within ARGS:password: hunter2' or 1=1":                    {"ARGS:password", Hidden},
+		"Matched Data: x found within ARGS_POST:json.user.apiKey: abc":                   {"ARGS_POST:json.user.apiKey", Hidden},
+		"Matched Data: x found within REQUEST_COOKIES:sid: abc":                          {"REQUEST_COOKIES:sid", Hidden},
+		"Matched Data: x found within REQUEST_HEADERS:Authorization: Bearer abc":         {"REQUEST_HEADERS:Authorization", Hidden},
+		"Matched Data: x found within REQUEST_URI: /a?access_token=abc&q=1":              {"REQUEST_URI", "/a?access_token=" + Hidden + "&q=1"},
+		`Matched Data: x found within REQUEST_BODY: {"password":"a b c","q":"<script>"}`: {"REQUEST_BODY", `{"password":` + Hidden + `,"q":"<script>"}`},
+		"Matched Data: x found within REQUEST_HEADERS:X-Auth: abc":                       {"REQUEST_HEADERS:X-Auth", Hidden},
+		"Matched Data: x found within REQUEST_COOKIES: sid=abc":                          {"REQUEST_COOKIES", Hidden},
+		"Matched Data: x found within ARGS:password: a found within ARGS:q: b":           {"ARGS:password", Hidden},
+		"/login?pwd=hunter2": {"", "/login?pwd=" + Hidden},
 		"Matched Data: x found within ARGS:a\n: b\x1b[31m": {"ARGS:a·", "b·[31m"},
 	} {
 		target, value := matched(data)

@@ -14,6 +14,8 @@ import { Certificates } from "./pages/certificates";
 import { ChoosePassword } from "./pages/choose-password";
 import { CrowdSecPage } from "./pages/crowdsec";
 import { Dashboard } from "./pages/dashboard";
+import { EndpointEditor } from "./pages/endpoint-editor";
+import { Endpoints } from "./pages/endpoints";
 import { Events } from "./pages/events";
 import { History } from "./pages/history";
 import { Hosts } from "./pages/hosts";
@@ -29,6 +31,7 @@ import { Setup } from "./pages/setup";
 import { SignIn } from "./pages/sign-in";
 import { SitePage } from "./pages/site";
 import { Sites } from "./pages/sites";
+import { Suggestions } from "./pages/suggestions";
 import { SyslogPage } from "./pages/syslog";
 import { System } from "./pages/system";
 import { TLSEditor, TLSProfiles } from "./pages/tls";
@@ -71,6 +74,9 @@ const Interface = () => (
         <Route path="/waf/:id">{({ id }) => <WAFEditor key={id} id={id} />}</Route>
         <Route path="/apps" component={Apps} />
         <Route path="/apps/:id">{({ id }) => <AppEditor key={id} id={id} />}</Route>
+        <Route path="/endpoints" component={Endpoints} />
+        <Route path="/endpoints/learned/:id">{({ id }) => <Suggestions key={id} id={id} />}</Route>
+        <Route path="/endpoints/:id">{({ id }) => <EndpointEditor key={id} id={id} />}</Route>
         <Route path="/patches" component={Patches} />
         <Route path="/crowdsec" component={CrowdSecPage} />
         <Route path="/identity" component={IdentityProviders} />

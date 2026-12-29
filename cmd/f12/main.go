@@ -20,6 +20,7 @@ const usage = `Usage: f12 <command>
 
   serve      run the control plane (normally started by f12-launcher)
   agent      run beside the proxy on a host that only carries traffic (the same)
+  sites      ask every site through the proxy of this host, and print the status of each
   version    print the version
   setup-code print the one-time code for the first administrator
   reset-password NAME
@@ -53,6 +54,8 @@ func main() {
 		run(app.Agent)
 	case slices.Equal(args, []string{"version"}):
 		fmt.Println(release.Current)
+	case slices.Equal(args, []string{"sites"}):
+		exit(app.Sites(context.Background(), app.FromEnv(), os.Stdout))
 	case slices.Equal(args, []string{"setup-code"}):
 		exit(setupCode())
 	case len(args) == 2 && args[0] == "reset-password":

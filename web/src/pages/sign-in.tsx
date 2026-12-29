@@ -33,7 +33,7 @@ export function SignIn() {
     setCode("");
   };
   return (
-    <Gate title={`Sign in${asksCode ? ` as ${name.trim()}` : ""}`}>
+    <Gate title={`Sign in${asksCode ? ` as ${name.trim()}` : ""}`} picture>
       {!asksCode && <ProviderButton />}
       <Form onSubmit={submit} error={error}>
         {asksCode ? (

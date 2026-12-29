@@ -35,6 +35,20 @@ func loud(files map[string][]byte) []int {
 	return out
 }
 
+var target = regexp.MustCompile(`^\s*SecRule\s+(\S+)`)
+
+// arguments lists the rules that search the values of parameters.
+func arguments(files map[string][]byte) []int {
+	out := []int{}
+	each(files, func(id int, directive []byte) {
+		if m := target.FindSubmatch(directive); m != nil && id >= 910000 && id < 949000 && slices.Contains(strings.Split(string(m[1]), "|"), "ARGS") {
+			out = append(out, id)
+		}
+	})
+	slices.Sort(out)
+	return out
+}
+
 // each finds all directives with a number. A directive goes on after a backslash at the end of a line.
 func each(files map[string][]byte, do func(id int, directive []byte)) {
 	for name, body := range files {

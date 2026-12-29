@@ -94,20 +94,24 @@ Nextcloud, choose the **App** of the site instead: it allows their normal reques
 
 The requests above were chosen by us, and many come from the tests of the rules themselves. So they give a better number than
 somebody else would measure. [GoTestWAF](https://github.com/wallarm/gotestwaf) is a test tool of another maker. It says little alone, so
-ModSecurity, the best-known open filter, was measured beside F12 with the same rules (GoTestWAF 0.5.11, 26 December 2026, F12 0.1.1
-with Coraza 3.9.0, 812 requests):
+ModSecurity, the best-known open filter, was measured too (GoTestWAF 0.5.11, 816 requests; F12 0.1.6 on 29 December 2026, F12 0.1.1 and
+ModSecurity on 26 December 2026, all with Core Rule Set 4.25.3):
 
-| | F12, level 1 | ModSecurity, level 1 | ModSecurity, level 2 |
-|---|---|---|---|
-| Attacks stopped | 330 of 440 (75%) | 312 (71%) | 357 (81%) |
-| Attacks wrapped in base64 | 0 of 235 | 0 | 0 |
-| Ordinary texts stopped by mistake | 13 of 141 (9%) | 13 (9%) | 53 (38%) |
-| Score of the tool | 63.45% | 62.77% | 67.97% |
+| | F12 0.1.6, as installed | F12 0.1.6, base64 blocked | F12 0.1.1 | ModSecurity, level 1 | ModSecurity, level 2 |
+|---|---|---|---|---|---|
+| Attacks stopped | 421 of 440 (96%) | 421 (96%) | 330 (75%) | 312 (71%) | 357 (81%) |
+| Attacks wrapped in base64 | 0 of 235, reported only | 221 (94%) | 0 | 0 | 0 |
+| Ordinary texts stopped by mistake | 13 of 141 (9%) | 13 (9%) | 13 (9%) | 13 (9%) | 53 (38%) |
+| Score of the tool | 88.09% | 96.45% | 63.45% | 62.77% | 67.97% |
 
-- **Base64** writes anything as plain letters. The tool counts every attack wrapped in it as a miss. Such an attack only works
-  if the app unpacks the text itself, which few do. This row lowers the score of all three in the same way.
-- The difference between F12 and ModSecurity is **not** a better filter: Apache answers 16 of these requests itself before the
-  rules see them. Both use the same rules.
+- **We used this tool to find gaps.** The [rules of F12's own](attack-filter.md#rules-of-f12s-own) were written after reading what 0.1.1 let
+  pass. Each looks for the form of an attack and was tested with other examples, but expect less against attacks that no tool has.
+- **Base64** writes anything as plain letters. Such an attack only works if the app unpacks the text itself, which few do. F12 looks inside,
+  and at first only reports what it finds. The second column has **Attacks written in base64** set to count like any other.
+- **The numbers are steady.** F12 0.1.6 got the same ones in all 72 rounds of ten minutes as installed, and in all 10 rounds with base64
+  blocked. Of 6,799 ordinary visits at the same time, none failed.
+- The difference between F12 0.1.1 and ModSecurity is **not** a better filter: Apache answers 16 of these requests itself before the
+  rules see them. Both used the same rules.
 
 ## What no such test shows
 

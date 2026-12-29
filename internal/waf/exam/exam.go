@@ -64,6 +64,7 @@ func Run(ctx context.Context, s model.Site, p model.WAFProfile, f waf.Filter, o 
 	start := time.Now()
 	out := &Result{Rules: f.Rules.Version, Level: p.Paranoia, Threshold: p.Threshold, BodyKB: p.BodyKB, Mode: s.WAF.Mode}
 	f.Socket, f.Trial, s.WAF.Mode = "", false, model.WAFBlock // only Envoy reports
+	s.WAF.EndpointsID = ""                                    // the requests here are for no app in particular, so a list would refuse them all
 	cases, host := CasesFor(kindOf(s.WAF.App, f.Config)), hostOf(s)
 	with, err := ask(ctx, s, p, f, host, cases)
 	if err != nil {
@@ -116,6 +117,7 @@ func hostOf(s model.Site) string {
 type verdict struct {
 	stopped bool
 	rules   []int
+	all     []int // also those that nobody can switch off
 }
 
 // ask loads one filter and sends every request through it.
@@ -133,6 +135,7 @@ func ask(ctx context.Context, s model.Site, p model.WAFProfile, f waf.Filter, ho
 		tx := w.NewTransaction()
 		out[i].stopped = c.send(tx, host)
 		for _, m := range tx.MatchedRules() {
+			out[i].all = append(out[i].all, m.Rule().ID())
 			if id := m.Rule().ID(); model.Excludable(id) && m.Rule().Severity() > 0 && !slices.Contains(out[i].rules, id) {
 				out[i].rules = append(out[i].rules, id)
 			}

@@ -9,6 +9,7 @@ import { BaseJobView } from "./base-job";
 import { BasePackages } from "./base-packages";
 import { Failure } from "./form";
 import { Card } from "./layout";
+import { LooseHint, RefreshCommand } from "./proxmox-refresh";
 import { State } from "./state";
 import { Button } from "./ui/button";
 import { Switch } from "./ui/controls";
@@ -22,6 +23,7 @@ export function BaseSystem() {
   const { data: hosts } = useBase(open ? 1_000 : 15_000, operator);
   if (!operator || !hosts) return null;
   const chosen = hosts.find((h) => h.id === open);
+  const loose = hosts.filter((h) => h.status?.loose);
   return (
     <Card title="Base system">
       <ul className="rounded-md border">
@@ -36,14 +38,15 @@ export function BaseSystem() {
           </li>
         ))}
       </ul>
+      {loose.length > 0 && <LooseHint hosts={loose.map(hostName)} />}
       {hosts.some((h) => !h.status) && (
         <details className="mt-3 text-[13px]">
           <summary className="cursor-pointer">Hosts that F12 cannot update itself</summary>
           <p className="mt-1 text-muted">
             With Docker and Kubernetes, the system is part of the container image: a new image brings all updates. A
-            container on Proxmox that was made before F12 0.1.5 needs the helper once. On the Proxmox host, run{" "}
-            <code>bash f12-lxc.sh update ID</code> with the newest script.
+            container on Proxmox that was made before F12 0.1.5 needs the helper once. On the Proxmox host, as root:
           </p>
+          <RefreshCommand />
         </details>
       )}
       <Dialog

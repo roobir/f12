@@ -142,7 +142,7 @@ func (c Config) start(ctx context.Context, g *errgroup.Group, st *store.Store) e
 	if err != nil {
 		return err
 	}
-	for _, run := range []func(context.Context){manager.Run, own.Run, firewall.Run, reputation.Run, kept.Run, hub.Run, meter.Run, watcher.Run, siem.Run, c.tellNews(server)} {
+	for _, run := range []func(context.Context){manager.Run, own.Run, firewall.Run, reputation.Run, kept.Run, hub.Run, meter.Run, watcher.Run, siem.Run, st.Learned.Run, c.tellNews(server)} {
 		g.Go(func() error { run(ctx); return nil })
 	}
 	serveHTTP(ctx, g, admintls.New(admin, ctl.AdminCertificate), handler)

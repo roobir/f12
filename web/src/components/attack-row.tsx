@@ -1,8 +1,9 @@
 // One event: a line that opens to show the rules that matched, and why.
 import { useState } from "react";
+import { Link } from "wouter";
 import type { Stored } from "@/api/model";
 import type { Attack, AttackRule } from "@/api/types";
-import { canAllow, describeTarget, headline, isAllowed } from "@/lib/attacks";
+import { canAllow, describeTarget, headline, isAllowed, isEndpoint } from "@/lib/attacks";
 import { useAllowed } from "@/lib/roles";
 import { when } from "@/lib/utils";
 import { AllowDialog } from "./allow-dialog";
@@ -66,7 +67,11 @@ export function AttackRow({ event: e, site, open }: Props) {
                     </p>
                   )}
                 </div>
-                {site && isAllowed(site.body, e, rule) ? (
+                {isEndpoint(rule.id) && site?.body.waf.endpointsId ? (
+                  <Link href={`/endpoints/${site.body.waf.endpointsId}`} className="link whitespace-nowrap">
+                    Open the list
+                  </Link>
+                ) : site && isAllowed(site.body, e, rule) ? (
                   <span className="whitespace-nowrap text-muted">Has an exception</span>
                 ) : (
                   operator && site && canAllow(rule) && <Button onClick={() => setAllowing(rule)}>Allow this</Button>

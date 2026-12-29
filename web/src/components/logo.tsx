@@ -1,10 +1,11 @@
 // The badge of F12: a shield with six sides. assets/f12.svg is the same without details, for the browser tab.
 import { useId } from "react";
+import { cn } from "@/lib/utils";
 
-export function Logo() {
+export function Logo({ className }: { className?: string }) {
   const edge = useId();
   return (
-    <svg viewBox="0 0 48 48" role="img" aria-label="F12" className="size-10 flex-none">
+    <svg viewBox="0 0 48 48" role="img" aria-label="F12" className={cn("size-10 flex-none", className)}>
       <linearGradient id={edge} x1="0" y1="0" x2="1" y2="1">
         <stop offset="0" stopColor="#06b6d4" />
         <stop offset="1" stopColor="#10b981" />

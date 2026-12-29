@@ -1,4 +1,5 @@
 // Filter profiles: how strict the attack filter is. The list and the editor.
+import type { WAFProfile } from "@/api/model";
 import { EditorPage } from "@/components/editor";
 import { Field } from "@/components/form";
 import { Card } from "@/components/layout";
@@ -11,6 +12,12 @@ const levels = [
   ["2", "2: for sites with personal data"],
   ["3", "3: strict, needs exceptions"],
   ["4", "4: strictest, needs many exceptions"],
+] as const;
+
+const decode = [
+  ["", "Report"],
+  ["block", "Count like any other"],
+  ["off", "Do not look"],
 ] as const;
 
 export const WAFProfiles = () => (
@@ -78,6 +85,20 @@ export function WAFFields({ body: p, change }: Pick<Editor<"waf">, "body" | "cha
           help="Up to 512. More takes more time: about 25 ms of processor time for 128 KB of text."
         >
           {(c) => <Input {...c} {...number("bodyKb", 512)} />}
+        </Field>
+        <Field
+          label="Attacks written in base64"
+          name="decode"
+          help="F12 looks into values that are readable text in base64. Let it report for some days before they count."
+        >
+          {(c) => (
+            <Select
+              {...c}
+              options={decode}
+              value={p.decode ?? ""}
+              onChange={(value) => change({ decode: (value || undefined) as WAFProfile["decode"] })}
+            />
+          )}
         </Field>
       </div>
       <div className="mt-4">

@@ -1,0 +1,50 @@
+openapi: 3.0.3
+info: {title: Shop, version: "2"}
+servers: [{url: "https://shop.example/{v}", variables: {v: {default: api}}}]
+security: [{key: []}]
+paths:
+  /items/{item-id}:
+    parameters:
+      - {name: item-id, in: path, required: true, schema: {type: integer, minimum: 1}}
+    get:
+      summary: One item
+      parameters:
+        - {name: lang, in: query, schema: {type: string, pattern: "[a-z]{2}"}}
+        - {name: tags, in: query, schema: {type: array, items: {type: string, enum: [a, b]}}}
+        - {name: Accept, in: header, schema: {type: string}}
+      responses: {}
+    put:
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json: {schema: {$ref: "#/components/schemas/Item"}}
+  /photos:
+    post:
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [photo]
+              properties: {photo: {type: string, format: binary}, title: {type: string, maxLength: 40}}
+  /far:
+    post:
+      requestBody:
+        content:
+          application/json: {schema: {$ref: "https://evil.example/schema.json"}}
+components:
+  securitySchemes: {key: {type: apiKey, in: query, name: api_key}}
+  schemas:
+    Item:
+      type: object
+      required: [name]
+      additionalProperties: false
+      properties:
+        name: {type: string, maxLength: 20, example: Tea, description: "The name"}
+        price: {type: number, minimum: 0, exclusiveMinimum: true}
+        note: {type: string, nullable: true}
+        made: {type: string, format: date}
+        file: {type: string, format: byte}
+        parts: {type: array, items: {$ref: "#/components/schemas/Item"}}
+        strange: {type: string, pattern: "(?=x)y"}

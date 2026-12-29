@@ -4,6 +4,7 @@ package attack
 
 import (
 	"regexp"
+	"slices"
 	"strings"
 	"unicode/utf8"
 )
@@ -39,7 +40,8 @@ const (
 	maxValue = 200
 	maxPath  = 500
 	maxRules = 20
-	hidden   = "(hidden)"
+	// Hidden stands for a value that nobody may see.
+	Hidden = "(hidden)"
 )
 
 // secretName finds names whose values must never be stored; secretPair finds them inside other text.
@@ -52,6 +54,20 @@ var (
 	found = regexp.MustCompile(`(?s)^Matched Data: .*? found within ([A-Z_]+(?::.*?)?): (.*)$`)
 )
 
+// Rules with these numbers tell what a request looked like, see package learn.
+const (
+	FirstShape = 899_000
+	lastShape  = 899_007
+)
+
+// IsShapeRule reports whether a rule tells what a request looked like.
+func IsShapeRule(id int) bool { return id >= FirstShape && id <= lastShape }
+
+// IsShape reports whether an event has such a rule. It can also be an attack.
+func (e Event) IsShape() bool {
+	return slices.ContainsFunc(e.Rules, func(r Rule) bool { return IsShapeRule(r.ID) })
+}
+
 // matched takes apart what the Core Rule Set logs about a match, without keeping secrets.
 func matched(data string) (target, value string) {
 	value = data
@@ -59,9 +75,9 @@ func matched(data string) (target, value string) {
 		target, value = m[1], m[2]
 	}
 	if secretName.MatchString(target) || target == "REQUEST_COOKIES" || strings.HasPrefix(target, "REQUEST_COOKIES:") {
-		return clip(target, maxValue), hidden
+		return clip(target, maxValue), Hidden
 	}
-	return clip(target, maxValue), clip(secretPair.ReplaceAllString(value, "${1}"+hidden), maxValue)
+	return clip(target, maxValue), clip(secretPair.ReplaceAllString(value, "${1}"+Hidden), maxValue)
 }
 
 // Limited returns the event with every text cut to the length that this package itself produces.

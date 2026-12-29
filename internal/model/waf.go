@@ -29,6 +29,11 @@ type SiteWAF struct {
 	App string `json:"app,omitempty"`
 	// Patches is what virtual patches do on this site: block, watch or off. Empty is the same as on all sites.
 	Patches string `json:"patches,omitempty"`
+	// EndpointsID names the list of what the app answers to, and Endpoints says what happens to the rest: watch or block.
+	EndpointsID string `json:"endpointsId,omitempty"`
+	Endpoints   string `json:"endpoints,omitempty"`
+	// RecordFrom are the networks whose requests F12 writes down, without values, to suggest endpoints.
+	RecordFrom []string `json:"recordFrom,omitempty"`
 }
 
 // Exclusion keeps one rule from looking at something that is fine on this site.
@@ -41,36 +46,6 @@ type Exclusion struct {
 	Path     string `json:"path,omitempty"`
 	Note     string `json:"note,omitempty"`
 }
-
-// WAFProfile tunes the attack filter for the sites that use it.
-type WAFProfile struct {
-	ID   string `json:"id"`
-	Name string `json:"name"`
-	// Paranoia 1 suits most sites; 4 finds the most and also raises the most false alarms.
-	Paranoia int `json:"paranoia"`
-	// Threshold is the score that blocks a request. A critical rule counts 5.
-	Threshold int `json:"threshold"`
-	// BodyKB is how much of a request body is inspected.
-	BodyKB int `json:"bodyKb"`
-	// RejectLarger blocks larger bodies instead of letting the rest through uninspected.
-	RejectLarger bool `json:"rejectLarger"`
-}
-
-// DefaultWAFProfile is for sites that do not choose one.
-var DefaultWAFProfile = WAFProfile{Paranoia: 1, Threshold: 5, BodyKB: 128}
-
-// WAFProfile returns the profile with an ID, or the default one.
-func (c *Config) WAFProfile(id string) WAFProfile {
-	for _, p := range c.WAF {
-		if p.ID == id {
-			return p
-		}
-	}
-	return DefaultWAFProfile
-}
-
-// MaxBodyKB stays below the 1 MB that Envoy can hold back while a body is inspected.
-const MaxBodyKB = 512
 
 // maxExclusions keeps the filter fast; a site that needs more should lower its level.
 const maxExclusions = 200
@@ -86,16 +61,17 @@ var (
 // Excludable reports whether a rule may be switched off. Others only add up scores or set up the
 // rest, so switching them off would silently disable the whole filter.
 func Excludable(ruleID int) bool {
-	return ruleID >= 200002 && ruleID <= 200009 || ruleID == 200014 || ruleID == 200015 || ruleID >= 910000 && ruleID < 949000 || patch.IsRule(ruleID)
+	return ruleID >= 200002 && ruleID <= 200009 || ruleID == 200014 || ruleID == 200015 || ruleID >= 200030 && ruleID <= 200041 || ruleID >= 910000 && ruleID < 949000 || patch.IsRule(ruleID)
 }
 
-func (w SiteWAF) validate(k checker, kind string, profiles, apps map[string]bool) {
+func (w SiteWAF) validate(k checker, kind string, profiles, apps, endpoints map[string]bool) {
 	k.check(slices.Contains([]string{WAFOff, WAFLearn, WAFBlock, WAFPatches}, w.Mode), "waf", "unknown attack filter mode %q", w.Mode)
 	k.check(w.Mode == WAFOff || kind == KindHTTP, "waf", "the attack filter needs a site that F12 decrypts")
 	k.check(w.ProfileID == "" || profiles[w.ProfileID], "waf", "the attack filter profile no longer exists")
 	k.check(w.App == "" || apps[w.App], "waf", "the app that the attack filter knows this site as no longer exists")
 	k.check(slices.Contains([]string{"", PatchOff, PatchWatch, PatchBlock}, w.Patches), "waf", "unknown choice %q for virtual patches", w.Patches)
 	k.check(w.Mode != WAFPatches || w.Patches != PatchOff, "waf", "the attack filter has nothing to do: it only uses virtual patches, and they are off for this site")
+	w.validateEndpoints(k, endpoints)
 	k.check(len(w.Exclusions) <= maxExclusions, "waf", "a site can have %d exceptions; use a lower level instead", maxExclusions)
 	for _, e := range w.Exclusions {
 		if err := e.Check(); err != nil {
@@ -121,12 +97,6 @@ func (e Exclusion) Check() error {
 		return fmt.Errorf("rule %d: the path has characters that cannot be used here", e.RuleID)
 	}
 	return nil
-}
-
-func (p WAFProfile) validate(k checker) {
-	k.check(p.Paranoia >= 1 && p.Paranoia <= 4, "paranoia", "the paranoia level must be 1-4")
-	k.check(p.Threshold >= 1 && p.Threshold <= 1000, "threshold", "the blocking score must be 1-1000")
-	k.check(p.BodyKB >= 1 && p.BodyKB <= MaxBodyKB, "bodyKb", "inspect between 1 and %d KB of a body", MaxBodyKB)
 }
 
 // Same reports whether two exclusions do the same thing.

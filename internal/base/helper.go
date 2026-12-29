@@ -21,6 +21,7 @@ type Helper struct {
 	Run     func(ctx context.Context, args []string, output, status func(line string)) error
 	Proc    string // /proc
 	Release string // /etc/os-release
+	Root    string // where to look for signs of a container and of harden.sh; empty for /
 
 	mu   sync.Mutex
 	know Status
@@ -98,12 +99,23 @@ func (h *Helper) status() Status {
 	defer h.mu.Unlock()
 	out := h.know
 	out.System, out.Stale = systemName(h.Release), stale(h.Proc)
+	out.Loose = h.loose()
 	if h.know.Job != nil {
 		j := *h.know.Job
 		j.Log = append([]string{}, j.Log...)
 		out.Job = &j
 	}
 	return out
+}
+
+// loose looks for the file that systemd makes in containers, and the one that harden.sh leaves.
+func (h *Helper) loose() bool {
+	kind, err := os.ReadFile(filepath.Join(h.Root, "/run/systemd/container"))
+	if err != nil || strings.TrimSpace(string(kind)) == "" {
+		return false
+	}
+	_, err = os.Stat(filepath.Join(h.Root, "/etc/apt/apt.conf.d/90f12"))
+	return errors.Is(err, os.ErrNotExist)
 }
 
 func (h *Helper) load() {

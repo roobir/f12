@@ -12,6 +12,7 @@ import (
 
 	_ "modernc.org/sqlite" // pure Go driver, so the binary stays static
 
+	"github.com/roobir/f12/internal/learn"
 	"github.com/roobir/f12/internal/secrets"
 )
 
@@ -27,6 +28,8 @@ type Store struct {
 	events *database // see attacks.go
 	box    *secrets.Box
 	dir    string // for copies; empty with PostgreSQL
+	// Learned takes out of new events what is no attack. Set it before the first one.
+	Learned *learn.Recorder
 }
 
 // File is the name of the SQLite database in the data directory.

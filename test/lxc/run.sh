@@ -8,7 +8,7 @@ cd "$(dirname "$0")/../.."
 package=$(realpath "$1") keytool=$(realpath "$2")
 FAKE=$(mktemp -d)
 export FAKE PATH="$FAKE/bin:$PATH"
-[ ! -e /opt/f12 ] && [ ! -e /var/lib/f12 ] || { echo "F12 is installed here already" >&2; exit 1; }
+if [ -e /opt/f12 ] || [ -e /var/lib/f12 ]; then echo "F12 is installed here already" >&2; exit 1; fi
 
 clean() {
 	systemctl disable --quiet --now f12 f12-ports f12-base.socket f12-base f12-base-nightly.timer 2>/dev/null || true
@@ -34,7 +34,7 @@ sign() {
 }
 
 mkdir -p "$FAKE/bin" "$FAKE/release"
-for name in pct pvesh pveam pvesm qm ip curl; do install -m 0755 test/lxc/proxmox.sh "$FAKE/bin/$name"; done
+for name in pct pvesh pveam pvesm qm vzdump ip curl; do install -m 0755 test/lxc/proxmox.sh "$FAKE/bin/$name"; done
 real_curl=$(PATH=${PATH#*:} command -v curl)
 "$keytool" keygen -key "$FAKE/key" >"$FAKE/key.pub"
 echo notes >"$FAKE/notes"
@@ -99,6 +99,40 @@ bash "$script" update 120 --version "$(cat VERSION)" >/dev/null
 pass "updating to the same version changes nothing"
 [ "$(cat /run/f12-reloaded 2>/dev/null)" = "$(readlink /opt/f12/current)" ] || wrong "Keepalived still asks the version before the update"
 pass "Keepalived asks the new version after an update"
+
+# Refresh: what it calls on Proxmox, and that it goes back when a site is lost.
+printf '200 a.test\n502 b.test\n403 c.test\n' >"$FAKE/sites-before"
+printf '302 a.test\n000 b.test\n403 c.test\n' >"$FAKE/sites-after"
+: >"$FAKE/calls"
+out=$(bash "$script" refresh 120 --yes)
+grep -q "3 site names were compared, and none was lost" <<<"$out" || wrong "refresh says: $out"
+steps=$(grep -oE '^pct (snapshot|reboot|rollback) 120|harden.sh$|automatic-on$' "$FAKE/calls" | tr '\n' ' ')
+[ "$steps" = "pct snapshot 120 harden.sh pct reboot 120 " ] || wrong "refresh did: $steps"
+pass "refresh: snapshot, update, harden, restart; a site that was down before does not count"
+printf '200 a.test\n502 b.test\n503 c.test\n' >"$FAKE/sites-after"
+sed 's/seq 30); do$/seq 2); do/' "$script" >"$FAKE/short.sh" # do not wait so long for it
+: >"$FAKE/calls"
+refused "does not answer any more: c.test" bash "$FAKE/short.sh" refresh 120 --yes
+grep -q '^pct rollback 120 before-refresh-' "$FAKE/calls" || wrong "refresh did not go back"
+pass "refresh goes back to the snapshot when a site is lost"
+touch "$FAKE/no-snapshots" "$FAKE/no-backups" && : >"$FAKE/calls"
+refused "the backup did not work, so nothing was changed" bash "$script" refresh 120 --yes
+if grep -qE 'install.sh|harden.sh|rollback|restore' "$FAKE/calls"; then wrong "refresh changed something without a way back"; fi
+refused 'no "tank" here' bash "$script" refresh 120 --yes --backup-storage tank
+rm "$FAKE/no-backups" && : >"$FAKE/calls"
+refused "does not answer any more: c.test" bash "$FAKE/short.sh" refresh 120 --yes
+grep -q '^pct restore 120 local:backup/vzdump-lxc-120-2026_12_29-00_00_00.tar.zst --storage fast --force 1' "$FAKE/calls" || wrong "refresh did not go back to its backup"
+rm "$FAKE/backup"
+cp "$FAKE/sites-before" "$FAKE/sites-after"
+out=$(bash "$script" refresh 120 --yes)
+grep -q "pvesm free local:backup/vzdump-lxc-120-2026_12_29" <<<"$out" || wrong "refresh with a backup says: $out"
+pass "refresh makes a backup where a snapshot is not possible, and goes back to it"
+rm "$FAKE/backup" && : >"$FAKE/calls"
+bash "$script" refresh 120 --yes --without-backup >/dev/null || wrong "refresh without a way back"
+if grep -qE '^(vzdump|pct snapshot)' "$FAKE/calls"; then wrong "refresh made a way back that nobody wanted"; fi
+rm "$FAKE/no-snapshots"
+pass "refresh without a way back only when asked for"
+
 systemctl stop keepalived && rm /etc/systemd/system/keepalived.service /run/f12-reloaded && systemctl daemon-reload
 
 mkdir "$FAKE/next" && tar -xzf "$package" -C "$FAKE/next"

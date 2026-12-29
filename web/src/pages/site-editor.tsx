@@ -9,6 +9,7 @@ import { RuleList } from "@/components/rules";
 import { SiteAccess } from "@/components/site-access";
 import { SiteAttacks } from "@/components/site-attacks";
 import { named, SiteChoices } from "@/components/site-choices";
+import { SiteEndpoints } from "@/components/site-endpoints";
 import { SiteFilter } from "@/components/site-filter";
 import { SiteGroups } from "@/components/site-groups";
 import { SitePerformance } from "@/components/site-performance";
@@ -103,6 +104,9 @@ function Fields({ editor }: { editor: Editor<"sites"> }) {
         />
       )}
       {http && <SiteFilter site={site} profiles={named(draft.waf, "F12 default (level 1)")} change={change} />}
+      {http && site.waf.mode !== "" && (
+        <SiteEndpoints id={site.id} waf={site.waf} change={(part) => change({ waf: { ...site.waf, ...part } })} />
+      )}
       {http && editor.stored && <SiteAttacks site={editor.stored} unsaved={editor.unsaved} />}
       <SiteGroups site={site} change={change} />
       {http && (

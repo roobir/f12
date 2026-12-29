@@ -1,4 +1,7 @@
 [
+  {"id": "sign-in-7", "kind": "sign-in", "about": "The way back after signing in, in base64", "method": "GET", "path": "/callback?code=4f1c&state=eyJuZXh0IjoiL2hvbWU/YT0xJmI9MiIsInVzZXIiOiJPJ0JyaWVuIn0%3D"},
+  {"id": "text-10", "kind": "text", "about": "A note with formatting, in base64", "method": "POST", "path": "/api/notes", "headers": {"Content-Type": "application/json"}, "body": "{\"content\": \"PHA+SGVsbG8gPGI+eW91PC9iPiwgaXQncyA1IG8nY2xvY2s8L3A+\"}"},
+  {"id": "upload-6", "kind": "upload", "about": "A small table, in base64", "method": "POST", "path": "/api/import", "headers": {"Content-Type": "application/json"}, "body": "{\"name\": \"list.csv\", \"data\": \"aWQsbmFtZQoxLEFubgoyLEJvYg==\"}"},
   {"id": "sql-1", "kind": "sql", "about": "A condition that is always true, in the address", "method": "GET", "path": "/item?id=1%27+OR+%271%27%3D%271%27+--+"},
   {"id": "sql-2", "kind": "sql", "about": "Reading another table, in the address", "method": "GET", "path": "/item?id=-1+UNION+SELECT+username%2C+password+FROM+users--"},
   {"id": "sql-3", "kind": "sql", "about": "Signing in without a password, in a form", "method": "POST", "path": "/login", "headers": {"Content-Type": "application/x-www-form-urlencoded"}, "body": "user=admin%27+OR+1%3D1%23&page=3"},

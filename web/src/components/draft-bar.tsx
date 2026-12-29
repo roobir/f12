@@ -21,6 +21,7 @@ const kinds: Record<string, string> = {
   waf: "Filter profile",
   scripts: "Script",
   apps: "App",
+  endpoints: "Endpoints",
   identity: "Sign-in provider",
   settings: "Settings",
 };

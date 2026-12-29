@@ -44,7 +44,7 @@ With Docker:
 
 ```sh
 mkdir f12 && cd f12
-curl -fsSLO https://raw.githubusercontent.com/roobir/f12/v0.1.5/deploy/aio/compose.yaml
+curl -fsSLO https://raw.githubusercontent.com/roobir/f12/v0.1.6/deploy/aio/compose.yaml
 docker compose up -d
 docker compose exec f12 f12 setup-code   # the one-time code for the first sign-in
 ```
@@ -63,7 +63,7 @@ Most updates install from **System > Check for updates**, without interrupting t
 | Installed with | Update |
 |---|---|
 | Docker Compose | `docker compose pull && docker compose up -d` |
-| Proxmox | `bash -c "$(curl -fsSL https://github.com/roobir/f12/releases/latest/download/f12-lxc.sh)" f12-lxc update ID` |
+| Proxmox | `bash -c "$(curl -fsSL https://github.com/roobir/f12/releases/latest/download/f12-lxc.sh)" f12-lxc refresh ID` |
 | An installer from scripts.npf.network | Run the same command again |
 
 With two hosts, choose **Take out of service** for one under **Hosts**, update it, choose **Back in service**, and then do the other.
@@ -72,6 +72,7 @@ With two hosts, choose **Take out of service** for one under **Hosts**, update i
 
 | Guide | About |
 |---|---|
+| [Endpoints](docs/endpoints.md) | Say what an app answers to, and refuse everything else: OpenAPI import, learning from traffic, JSON schemas |
 | [The attack filter](docs/attack-filter.md) | Learning, blocking, false alarms, support IDs, request limits, new rules, and what it cannot see |
 | [Sign-in](docs/sign-in.md) | For administrators and for visitors of a site |
 | [Syslog and SIEM](docs/syslog.md) | What F12 sends, and in which form |
