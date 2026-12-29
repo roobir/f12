@@ -17,6 +17,7 @@ const step = 10;
 const modes: Record<Site["waf"]["mode"], [StateName, string]> = {
   block: ["healthy", "Blocking"],
   learn: ["unknown", "Learning"],
+  patches: ["unknown", "Only virtual patches"],
   "": ["unknown", "Off"],
 };
 
@@ -65,9 +66,11 @@ export function LearningList({ sites }: { sites: Stored<"sites">[] }) {
 
 function summaryOf(rows: Row[]): string {
   const off = rows.filter((r) => r.site.body.waf.mode === "").length;
-  const blocking = rows.length - off;
+  const patched = rows.filter((r) => r.site.body.waf.mode === "patches").length;
+  const blocking = rows.length - off - patched;
   return [
     blocking > 0 && `${count(blocking, "site")} blocking`,
+    patched > 0 && `${count(patched, "site")} with only virtual patches`,
     off > 0 && `${count(off, "site")} without the attack filter`,
   ]
     .filter(Boolean)

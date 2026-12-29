@@ -4,11 +4,11 @@ package feed
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
 	"net/http"
+	"regexp"
 	"sync"
 	"time"
 )
@@ -25,6 +25,11 @@ const (
 	maxDocument     = 16 << 20
 	documentTimeout = 30 * time.Second
 )
+
+// maxPages is enough for 500 releases. Rules and virtual patches have releases of their own, and must not push F12's away.
+const maxPages = 5
+
+var nextPage = regexp.MustCompile(`<([^>]+)>;\s*rel="next"`)
 
 // Release is one published entry.
 type Release struct {
@@ -53,32 +58,12 @@ func (f *Feed) Releases(ctx context.Context, maxAge time.Duration) ([]Release, e
 	if f.list != nil && time.Since(f.read) < maxAge {
 		return f.list, nil
 	}
-	raw, err := f.Document(ctx, f.url)
-	if err != nil {
-		return nil, err
-	}
-	var entries []struct {
-		Tag        string `json:"tag_name"`
-		Draft      bool   `json:"draft"`
-		Prerelease bool   `json:"prerelease"`
-		Assets     []struct {
-			Name string `json:"name"`
-			URL  string `json:"browser_download_url"`
-		} `json:"assets"`
-	}
-	if err := json.Unmarshal(raw, &entries); err != nil {
-		return nil, fmt.Errorf("the release list is not valid: %w", err)
-	}
 	out := []Release{}
-	for _, e := range entries {
-		if e.Draft || e.Prerelease {
-			continue
+	for next, page := f.url, 0; next != "" && page < maxPages; page++ {
+		var err error
+		if out, next, err = f.page(ctx, next, out); err != nil {
+			return nil, err
 		}
-		r := Release{e.Tag, map[string]string{}}
-		for _, a := range e.Assets {
-			r.Assets[a.Name] = a.URL
-		}
-		out = append(out, r)
 	}
 	f.list, f.read = out, time.Now()
 	return out, nil
@@ -98,6 +83,14 @@ func (f *Feed) Document(ctx context.Context, url string) ([]byte, error) {
 
 // Open starts a download; the caller closes it.
 func (f *Feed) Open(ctx context.Context, url string) (io.ReadCloser, error) {
+	res, err := f.get(ctx, url)
+	if err != nil {
+		return nil, err
+	}
+	return res.Body, nil
+}
+
+func (f *Feed) get(ctx context.Context, url string) (*http.Response, error) {
 	if url == "" {
 		return nil, errors.New("the release has no such file")
 	}
@@ -114,5 +107,5 @@ func (f *Feed) Open(ctx context.Context, url string) (io.ReadCloser, error) {
 		res.Body.Close()
 		return nil, fmt.Errorf("%s answered %s", req.URL.Host, res.Status)
 	}
-	return res.Body, nil
+	return res, nil
 }

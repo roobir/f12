@@ -7,6 +7,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/roobir/f12/internal/base"
 	"github.com/roobir/f12/internal/control"
 	"github.com/roobir/f12/internal/crowdsec"
 	"github.com/roobir/f12/internal/hosts"
@@ -33,6 +34,7 @@ type Service struct {
 	CrowdSec *crowdsec.Service
 	Syslog   *syslog.Service
 	Local    bool // this host carries traffic
+	Base     base.Client
 
 	tracker *tracker
 
@@ -80,7 +82,7 @@ func (s *Service) look(ctx context.Context) (view, error) {
 	s.saving = saving
 	s.mu.Unlock()
 	snapshot, problem := s.Control.Active()
-	v := view{now: time.Now(), config: snapshot.Config, problem: problem, local: s.Local, health: s.Machine.Health(), saving: saving}
+	v := view{now: time.Now(), config: snapshot.Config, problem: problem, local: s.Local, health: s.Machine.Health(), saving: saving, base: s.Base.Status(ctx)}
 	if c := s.CrowdSec.Status(); c.Alert {
 		v.crowdsec = c.Problem
 	} else if c.Empty {

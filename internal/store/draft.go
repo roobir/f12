@@ -74,6 +74,8 @@ func decodeInto(c *model.Config, kind string, body []byte) error {
 		return add(&c.TLS, body)
 	case "waf":
 		return add(&c.WAF, body)
+	case "apps":
+		return add(&c.Apps, body)
 	case "scripts":
 		return add(&c.Scripts, body)
 	case "identity":

@@ -34,7 +34,7 @@ func agree(t *testing.T, app string) {
 		t.Fatal(err)
 	}
 	oneExam.Lock()
-	result, err := exam.Run(t.Context(), s, model.DefaultWAFProfile, in.Filters()[0], exam.Options{Brief: true})
+	result, err := exam.Run(t.Context(), s, model.DefaultWAFProfile, in.Filters(&model.Config{})[0], exam.Options{Brief: true})
 	oneExam.Unlock()
 	if err != nil {
 		t.Fatal(err)

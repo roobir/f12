@@ -32,9 +32,12 @@ export function describeExclusion({ ruleId, target, pathKind, path }: Exclusion)
   return `Rule ${ruleId} ${what}${where}`;
 }
 
+/** Virtual patches have these numbers, see internal/patch. They can only be switched off as a whole. */
+export const isPatch = (id: number): boolean => id >= 500000 && id < 600000;
+
 /** Rules that only add up the score of the others cannot be excluded: that would stop the filter. */
 export const canAllow = ({ id }: AttackRule): boolean =>
-  (id >= 200002 && id <= 200009) || (id >= 910000 && id < 949000);
+  isPatch(id) || (id >= 200002 && id <= 200009) || (id >= 910000 && id < 949000);
 
 /** What decided: the first rule that says something about the request itself. */
 export const headline = ({ rules }: Attack): string => (rules.find(canAllow) ?? rules[0])?.message ?? "Blocked";

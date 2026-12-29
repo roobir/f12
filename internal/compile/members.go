@@ -52,14 +52,23 @@ func (c *compiler) identity(s model.Site) (out []*corev3.HeaderValueOption) {
 	return out
 }
 
-// untrusted lists what other proxies call these headers. Apps that can work behind one believe
-// them, so on a site with sign-in they must not come from a visitor, least of all on open paths.
+// borrowed are headers in which apps believe a proxy, and that no visitor has a reason to send. F12 writes the address of the
+// visitor to X-Forwarded-For, so another one in Forwarded would be a lie. They go before a script runs, which can set its own.
+var borrowed = []string{"forwarded", "remote-user", "remote-groups", "remote-email", "remote-name",
+	"x-remote-user", "x-remote-group", "x-remote-groups", "x-remote-email", "x-remote-name",
+	"x-webauth-user", "x-webauth-email", "x-webauth-name", "x-webauth-groups",
+	"x-forwarded-user", "x-forwarded-groups", "x-forwarded-email", "x-forwarded-preferred-username", "x-forwarded-access-token",
+	"x-authentik-username", "x-authentik-groups", "x-authentik-email", "x-authentik-name", "x-authentik-uid", "x-authentik-jwt",
+	"x-original-url", "x-rewrite-url"} // some apps read another path in these than the one that the rules looked at
+
+// addresses are more names for X-Forwarded-For. A trusted proxy in front of F12, such as Cloudflare, sets some of them.
+var addresses = []string{"true-client-ip", "cf-connecting-ip", "x-client-ip", "x-cluster-client-ip"}
+
+// untrusted lists more of them that some apps use for their own clients, such as an API key with its user. So they only go on a
+// site with sign-in, where they must not come from a visitor, least of all on open paths.
 func untrusted(s model.Site) []string {
 	if s.SignIn == nil {
 		return nil
 	}
-	return []string{"remote-user", "remote-groups", "remote-email", "remote-name", "x-remote-user", "x-remote-group",
-		"x-auth-user", "x-auth-groups", "x-auth-email", "x-auth-name", "x-webauth-user", "x-webauth-email", "x-webauth-name", "x-webauth-groups",
-		"x-forwarded-user", "x-forwarded-groups", "x-forwarded-email", "x-forwarded-preferred-username", "x-forwarded-access-token",
-		"x-authentik-username", "x-authentik-groups", "x-authentik-email", "x-authentik-name", "x-authentik-uid"}
+	return []string{"x-auth-user", "x-auth-groups", "x-auth-email", "x-auth-name"}
 }

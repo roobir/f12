@@ -26,3 +26,19 @@ func TestTheListIsReadAgainWhenItIsTooOld(t *testing.T) {
 		}
 	}
 }
+
+func TestReleasesOnLaterPagesCount(t *testing.T) {
+	s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Query().Get("page") == "2" {
+			w.Write([]byte(`[{"tag_name":"v1.0.0"}]`))
+			return
+		}
+		w.Header().Set("Link", `<http://`+r.Host+`/?page=2>; rel="next", <http://`+r.Host+`/?page=2>; rel="last"`)
+		w.Write([]byte(`[{"tag_name":"patches-1.0.9"}]`))
+	}))
+	defer s.Close()
+	list, err := New(s.URL).Releases(t.Context(), Asked)
+	if err != nil || len(list) != 2 || list[1].Tag != "v1.0.0" {
+		t.Errorf("%+v %v", list, err)
+	}
+}

@@ -11,7 +11,6 @@ import (
 	"log/slog"
 	"net"
 	"net/http"
-	"strings"
 	"time"
 
 	"github.com/roobir/f12/internal/link"
@@ -95,6 +94,9 @@ func (s *Service) report(w http.ResponseWriter, r *http.Request, h *store.Host) 
 	if u := in.Updates; u != nil {
 		u.Platform, u.Tried, u.Problem, u.Undone = clip(u.Platform, 64), clip(u.Tried, 64), clip(u.Problem, maxText), clip(u.Undone, maxText)
 	}
+	if in.Base != nil {
+		in.Base.Clean()
+	}
 	if in.Shared != nil {
 		in.Shared.Address = clip(in.Shared.Address, 64)
 	}
@@ -106,7 +108,7 @@ func (s *Service) report(w http.ResponseWriter, r *http.Request, h *store.Host) 
 	}
 	s.count(h, &in)
 	update, ended := s.turn(h, &in)
-	compared, away, check := s.compared(h), s.standby[h.ID], s.asked(h)
+	compared, away, check, order := s.compared(h), s.standby[h.ID], s.asked(h), s.order(h.ID)
 	store := time.Since(st.stored) > storeEvery || in.Version != h.Version || in.Engine != h.Engine
 	if store {
 		st.stored = st.at
@@ -121,12 +123,7 @@ func (s *Service) report(w http.ResponseWriter, r *http.Request, h *store.Host) 
 			slog.Error("record a host's report", "host", h.Name, "err", err)
 		}
 	}
-	answer(w, link.Reply{Watched: s.Watched() || compared, Standby: &away, Check: check, Update: update})
-}
-
-// clip never leaves half a character behind, which PostgreSQL would refuse to store.
-func clip(text string, limit int) string {
-	return strings.ToValidUTF8(text[:min(len(text), limit)], "")
+	answer(w, link.Reply{Watched: s.Watched() || compared, Standby: &away, Check: check, Update: update, Base: order})
 }
 
 func answer(w http.ResponseWriter, v any) {

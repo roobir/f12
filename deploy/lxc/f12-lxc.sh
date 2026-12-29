@@ -5,6 +5,7 @@
 #   bash f12-lxc.sh              shows a few menus, creates a container and installs F12 in it
 #   bash f12-lxc.sh update ID    installs the latest release in a container made by this script
 #   bash f12-lxc.sh share ID ADDRESS   lets two F12 containers share one address
+#   bash f12-lxc.sh harden ID    removes everything that F12 does not need from an older container
 #   bash f12-lxc.sh --help       all options, to run it without questions
 #
 # The container is unprivileged, runs Debian 13 and has no Docker in it. Nothing is installed on
@@ -28,6 +29,7 @@ usage() {
 		Usage: bash f12-lxc.sh [create] [options]
 		       bash f12-lxc.sh update ID [--version X.Y.Z | --package FILE]
 		       bash f12-lxc.sh share ID ADDRESS|off
+		       bash f12-lxc.sh harden ID
 
 		  --role ROLE          aio: settings and traffic in one container (default)
 		                       control: settings and administration, for proxies elsewhere
@@ -159,6 +161,11 @@ read_options() {
 		number "$ctid" || fail "share needs the ID of the container"
 		problem=$(shared_address "$shared") || fail "$problem"
 		shift 3
+		;;
+	harden)
+		action=harden ctid=${2:-}
+		number "$ctid" || fail "harden needs the ID of the container"
+		shift 2
 		;;
 	esac
 	while [ $# -gt 0 ]; do
@@ -380,6 +387,12 @@ choose() {
   Shared     $both" 19 76
 }
 
+upgrade_debian() {
+	pct exec "$ctid" -- sh -c 'export DEBIAN_FRONTEND=noninteractive LC_ALL=C
+		apt-get update -qq && apt-get -y -qq -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold upgrade --with-new-pkgs &&
+		apt-get -y -qq install --no-install-recommends ca-certificates nftables' >"$work/apt.log" 2>&1
+}
+
 create() {
 	local template net
 	local -a names=()
@@ -407,34 +420,48 @@ create() {
 		--description "F12 reverse proxy ($role). Administration: port 8181" >/dev/null
 	created=$ctid
 	pct start "$ctid"
-	say "Waiting for the network"
-	for _ in $(seq 60); do
-		pct exec "$ctid" -- getent hosts deb.debian.org >/dev/null 2>&1 && break
-		sleep 1
-	done
-	pct exec "$ctid" -- getent hosts deb.debian.org >/dev/null ||
-		fail "the container cannot look up names${dns:+ with DNS server $dns}; check it, and the bridge, VLAN, address and gateway"
+	network
 	say "Updating Debian"
-	pct exec "$ctid" -- sh -c 'export DEBIAN_FRONTEND=noninteractive LC_ALL=C
-		apt-get update -qq && apt-get -y -qq full-upgrade && apt-get -y -qq install --no-install-recommends ca-certificates nftables' \
-		>"$work/apt.log" 2>&1 || { tail -20 "$work/apt.log" >&2 && fail "Debian could not be updated"; }
+	upgrade_debian || { tail -20 "$work/apt.log" >&2 && fail "Debian could not be updated"; }
 	if [ "$role" = proxy ]; then
 		pct exec "$ctid" -- install -d -m 0755 /etc/f12
 		pct push "$ctid" "$work/join-code" /etc/f12/join-code --perms 0600
 	fi
 }
 
-install_package() {
-	local mode=aio
-	case $role in control) mode=control-plane ;; proxy) mode=data-plane ;; esac
-	say "Installing F12"
+network() {
+	say "Waiting for the network"
+	for _ in $(seq 60); do
+		pct exec "$ctid" -- getent hosts deb.debian.org >/dev/null 2>&1 && return
+		sleep 1
+	done
+	fail "the container cannot look up names${dns:+ with DNS server $dns}; check it, and the bridge, VLAN, address and gateway"
+}
+
+# in_package runs a command with the unpacked package in /root/f12-package.
+in_package() {
 	pct push "$ctid" "$package" /root/f12.tar.gz
 	# shellcheck disable=SC2016 # the shell in the container fills these in
 	pct exec "$ctid" -- sh -c 'set -e
 		rm -rf /root/f12-package && mkdir /root/f12-package
 		trap "rm -rf /root/f12-package /root/f12.tar.gz" EXIT
 		tar -xzf /root/f12.tar.gz -C /root/f12-package --no-same-owner
-		/root/f12-package/install.sh "$1"' install "$mode"
+		"$@"' in_package "$@"
+}
+
+# harden leaves only what F12 needs. A restart shows that the container still works without the rest, and ends programs that are gone.
+harden() {
+	say "Removing everything that F12 does not need"
+	"$@" >"$work/harden.log" 2>&1 || { tail -20 "$work/harden.log" >&2 && fail "the container could not be hardened"; }
+	pct reboot "$ctid" --timeout 60
+	network
+}
+
+install_package() {
+	local mode=aio
+	case $role in control) mode=control-plane ;; proxy) mode=data-plane ;; esac
+	say "Installing F12"
+	in_package /root/f12-package/install.sh "$mode"
 }
 
 share() {
@@ -487,7 +514,18 @@ command -v pct >/dev/null || fail "this is not a Proxmox VE host"
 if [ "$action" = update ]; then
 	pct exec "$ctid" -- test -f /etc/f12/f12.env || fail "there is no running F12 in container $ctid"
 	fetch
+	say "Updating Debian"
+	upgrade_debian || say "Debian could not be updated, so only F12 is. Try again in F12, under System"
 	install_package
+	exit 0
+fi
+if [ "$action" = harden ]; then
+	pct exec "$ctid" -- test -f /opt/f12/current/harden.sh || fail "container $ctid has no F12 0.1.5 or later; update it first"
+	if [ "$ask" = yes ]; then
+		dialog --yes-button Remove --no-button Cancel --defaultno --yesno "Remove everything that F12 does not need from container $ctid, and restart it?\n\nThis also removes the SSH server and programs that you installed there. Settings and data of F12 stay. Make a backup first." 14 76
+	fi
+	harden pct exec "$ctid" -- /opt/f12/current/harden.sh
+	say "Done. Security fixes for the rest are under System in F12"
 	exit 0
 fi
 if [ "$action" = share ]; then
@@ -498,7 +536,9 @@ fi
 choose
 fetch
 create
+harden in_package /root/f12-package/harden.sh
 install_package
+pct exec "$ctid" -- /opt/f12/current/bin/f12-launcher base automatic-on # security fixes, every night
 [ "$shared" = none ] || [ "$shared" = off ] || share "$shared"
 created=''
 report

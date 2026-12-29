@@ -22,6 +22,8 @@ const enterprise: readonly Section[] = [
     pages: [
       ["/attacks", "Attacks"],
       ["/waf", "Filter profiles"],
+      ["/apps", "Apps"],
+      ["/patches", "Virtual patches"],
       ["/crowdsec", "CrowdSec"],
       ["/identity", "Sign-in providers"],
     ],
@@ -55,14 +57,17 @@ const enterprise: readonly Section[] = [
 ];
 
 const quick: readonly Section[] = [
-  ...(
-    [
-      ["/", "Dashboard"],
-      ["/sites", "Sites"],
+  { label: "Dashboard", pages: [["/", "Dashboard"]] },
+  { label: "Sites", pages: [["/sites", "Sites"]] },
+  {
+    label: "Protection",
+    pages: [
       ["/attacks", "Attacks"],
-      ["/certificates", "Certificates"],
-    ] as const
-  ).map((page) => ({ label: page[1], pages: [page] })),
+      ["/patches", "Virtual patches"],
+      ["/apps", "Apps"],
+    ],
+  },
+  { label: "Certificates", pages: [["/certificates", "Certificates"]] },
   {
     label: "System",
     pages: [

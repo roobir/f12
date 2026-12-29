@@ -10,6 +10,7 @@ import (
 	"github.com/roobir/f12/internal/acme"
 	"github.com/roobir/f12/internal/auth"
 	"github.com/roobir/f12/internal/authority"
+	"github.com/roobir/f12/internal/base"
 	"github.com/roobir/f12/internal/control"
 	"github.com/roobir/f12/internal/crowdsec"
 	"github.com/roobir/f12/internal/hosts"
@@ -50,6 +51,7 @@ type Server struct {
 	LocalEngine bool
 	EngineUp    func(context.Context) bool
 	Machine     standby.Host // where this process runs
+	Base        base.Client  // of the system there
 	attempts    *auth.Limiter
 }
 
@@ -70,12 +72,14 @@ func (s *Server) Handler() http.Handler {
 	s.requestRoutes(mux)
 	s.authorityRoutes(mux)
 	s.systemRoutes(mux)
+	s.baseRoutes(mux)
 	s.userRoutes(mux)
 	s.secondFactorRoutes(mux)
 	s.hostRoutes(mux)
 	s.bundleRoutes(mux)
 	s.attackRoutes(mux)
 	s.ruleRoutes(mux)
+	s.patchRoutes(mux)
 	s.identityRoutes(mux)
 	s.adminSignInRoutes(mux)
 	s.healthRoutes(mux)

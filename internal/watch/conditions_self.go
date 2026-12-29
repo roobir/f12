@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/roobir/f12/internal/base"
 	"github.com/roobir/f12/internal/store"
 )
 
@@ -55,5 +56,36 @@ func (v view) machine(add func(Condition)) {
 	}
 	if c := v.health.CPU; c != nil {
 		fill(CPUHigh, "The processor", "busy", c.Percent, lasting)
+	}
+}
+
+// systems reports security fixes for the systems below F12 that nobody installs.
+func (v view) systems(add func(Condition)) {
+	look := func(id, name string, s *base.Status) {
+		if s == nil || s.Security() == 0 || s.Job.Running() {
+			return
+		}
+		add(Condition{Code: SystemUpdates, Severity: Warning, Kind: "system", Object: id, Name: name,
+			Message: fmt.Sprintf("The system of %s misses %d security fixes. Install them under System.", name, s.Security())})
+	}
+	look("", "this host", v.base)
+	for _, h := range v.hosts {
+		if h.Online {
+			look(h.ID, h.Name, h.Base)
+		}
+	}
+}
+
+// services reports other systems that F12 talks to.
+func (v view) services(add func(Condition)) {
+	if v.crowdsec != "" {
+		add(Condition{Code: CrowdSecLost, Severity: Warning, Kind: "crowdsec", Name: "CrowdSec", Message: "No news from CrowdSec: " + v.crowdsec})
+	}
+	if v.syslog != "" {
+		add(Condition{Code: SyslogFailed, Severity: Warning, Kind: "system", Name: "Syslog", Message: "The syslog server cannot be reached: " + v.syslog})
+	}
+	if v.noAddresses {
+		add(Condition{Code: CrowdSecEmpty, Severity: Warning, Kind: "crowdsec", Name: "CrowdSec",
+			Message: "CrowdSec answers, but has had no address to block for a day. Check there that it is enrolled and that its lists arrive."})
 	}
 }

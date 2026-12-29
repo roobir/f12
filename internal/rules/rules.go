@@ -11,6 +11,7 @@ import (
 	"sync"
 
 	"github.com/roobir/f12/internal/feed"
+	"github.com/roobir/f12/internal/patch"
 	"github.com/roobir/f12/internal/release"
 	"github.com/roobir/f12/internal/rulepack"
 	"github.com/roobir/f12/internal/store"
@@ -53,11 +54,13 @@ type Service struct {
 	known   map[string]*details
 	offered *rulepack.Pack
 	problem string
+	patches *patch.Catalogue
 }
 
 // New finds out which rules are in use. On the first start these are the ones from the image.
 func New(ctx context.Context, opt Options) (*Service, error) {
 	s := &Service{Options: opt, known: map[string]*details{}}
+	s.openPatches(ctx)
 	image, err := rulepack.FromDir(opt.Image, rulepack.Manifest{})
 	if err != nil {
 		slog.Warn("the attack filter is not available", "err", err)
@@ -98,7 +101,7 @@ func (s *Service) Installation(ctx context.Context) (waf.Installation, error) {
 }
 
 func (s *Service) installation(ctx context.Context, st store.RuleState) (waf.Installation, error) {
-	out := waf.Installation{Socket: s.Socket}
+	out := waf.Installation{Socket: s.Socket, Patches: s.Patches()}
 	var err error
 	if out.Active, err = s.install(ctx, st.Active); err != nil || st.Staged == "" {
 		return out, err

@@ -1,0 +1,18 @@
+# Updates this system for F12, which has no rights to do that. It knows a few fixed commands and starts no shell for them.
+[Unit]
+Description=Updates of the system below F12
+Requires=f12-base.socket
+After=network-online.target
+
+[Service]
+ExecStart=/opt/f12/current/bin/f12-launcher base serve
+StateDirectory=f12-base
+StateDirectoryMode=0700
+UMask=0022
+# An update that is cut off can leave a broken system, so a stop waits for it.
+KillMode=mixed
+TimeoutStopSec=30min
+Restart=on-failure
+RestartSec=5
+ProtectHome=read-only
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK

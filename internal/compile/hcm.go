@@ -72,7 +72,7 @@ func (c *compiler) hcm(routes string, quic bool) *listenerv3.Filter {
 			InitialStreamWindowSize: u32(256 << 10), InitialConnectionWindowSize: u32(1 << 20)},
 		// No client address counts as "internal": LAN clients must not send x-envoy-* controls.
 		InternalAddressConfig:         &hcmv3.HttpConnectionManager_InternalAddressConfig{CidrRanges: cidrs([]string{"192.0.2.255/32"})},
-		EarlyHeaderMutationExtensions: []*corev3.TypedExtensionConfig{{Name: "sanitize", TypedConfig: c.pack(sanitize())}},
+		EarlyHeaderMutationExtensions: []*corev3.TypedExtensionConfig{{Name: "sanitize", TypedConfig: c.pack(sanitize(len(c.Config.Settings.TrustedProxies) > 0))}},
 	}
 	if quic {
 		m.CodecType = hcmv3.HttpConnectionManager_HTTP3
@@ -91,11 +91,18 @@ func (c *compiler) hcm(routes string, quic bool) *listenerv3.Filter {
 
 // sanitize runs before every filter: it drops client-sent proxy controls and records the
 // hostname the client asked for, replacing any X-Forwarded-Host it tried to supply.
-func sanitize() *earlyv3.HeaderMutation {
+func sanitize(behindProxy bool) *earlyv3.HeaderMutation {
 	out := []*mutationv3.HeaderMutation{{Action: &mutationv3.HeaderMutation_Append{Append: setHeader("x-forwarded-host", "%REQ(:AUTHORITY)%")}}}
 	for _, prefix := range []string{"x-envoy-", "x-f12-", identityHeaders} {
 		out = append(out, &mutationv3.HeaderMutation{Action: &mutationv3.HeaderMutation_RemoveOnMatch_{RemoveOnMatch: &mutationv3.HeaderMutation_RemoveOnMatch{
 			KeyMatcher: &matcherv3.StringMatcher{MatchPattern: &matcherv3.StringMatcher_Prefix{Prefix: prefix}}}}})
+	}
+	names := borrowed
+	if !behindProxy {
+		names = slices.Concat(borrowed, addresses)
+	}
+	for _, name := range names {
+		out = append(out, &mutationv3.HeaderMutation{Action: &mutationv3.HeaderMutation_Remove{Remove: name}})
 	}
 	// Behind another proxy Envoy would keep the ID that a visitor made up, and support IDs have to be its own.
 	out = append(out, &mutationv3.HeaderMutation{Action: &mutationv3.HeaderMutation_Remove{Remove: "x-request-id"}})

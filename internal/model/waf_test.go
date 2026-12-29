@@ -22,7 +22,7 @@ func TestExclusionsCannotCarryDirectives(t *testing.T) {
 		{RuleID: 100000},
 	} {
 		var out Problems
-		SiteWAF{Mode: WAFBlock, Exclusions: []Exclusion{e}}.validate(checker{"sites", "s", "s", &out}, KindHTTP, nil)
+		SiteWAF{Mode: WAFBlock, Exclusions: []Exclusion{e}}.validate(checker{"sites", "s", "s", &out}, KindHTTP, nil, nil)
 		if len(out) == 0 {
 			t.Errorf("accepted %+v", e)
 		}

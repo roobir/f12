@@ -31,3 +31,17 @@ func TestClientIP(t *testing.T) {
 		}
 	}
 }
+
+func TestAttemptsOfOneLineCountTogether(t *testing.T) {
+	key := func(peer string) string {
+		r := httptest.NewRequest(http.MethodGet, "/", nil)
+		r.RemoteAddr = peer
+		return limitKey(r)
+	}
+	if key("[2001:db8:1:2::1]:1") != key("[2001:db8:1:2:ffff::9]:2") || key("[2001:db8:1:2::1]:1") == key("[2001:db8:1:3::1]:1") {
+		t.Error("IPv6 does not count by network")
+	}
+	if key("203.0.113.5:1") == key("203.0.113.6:1") {
+		t.Error("IPv4 does not count by address")
+	}
+}

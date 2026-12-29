@@ -7,6 +7,7 @@ import { Loading, Page } from "./components/layout";
 import { Shell } from "./components/shell";
 import { About } from "./pages/about";
 import { Appearance } from "./pages/appearance";
+import { AppEditor, Apps } from "./pages/apps";
 import { Attacks } from "./pages/attacks";
 import { Audit } from "./pages/audit";
 import { Certificates } from "./pages/certificates";
@@ -19,6 +20,7 @@ import { Hosts } from "./pages/hosts";
 import { IdentityEditor, IdentityProviders } from "./pages/identity";
 import { Learning } from "./pages/learning";
 import { MonitorEditor, Monitors } from "./pages/monitors";
+import { Patches } from "./pages/patches";
 import { PoolEditor } from "./pages/pool-editor";
 import { Pools } from "./pages/pools";
 import { RewriteEditor, Rewrites } from "./pages/rewrites";
@@ -67,6 +69,9 @@ const Interface = () => (
         <Route path="/attacks/:id">{({ id }) => <Learning key={id} id={id} />}</Route>
         <Route path="/waf" component={WAFProfiles} />
         <Route path="/waf/:id">{({ id }) => <WAFEditor key={id} id={id} />}</Route>
+        <Route path="/apps" component={Apps} />
+        <Route path="/apps/:id">{({ id }) => <AppEditor key={id} id={id} />}</Route>
+        <Route path="/patches" component={Patches} />
         <Route path="/crowdsec" component={CrowdSecPage} />
         <Route path="/identity" component={IdentityProviders} />
         <Route path="/identity/:id">{({ id }) => <IdentityEditor key={id} id={id} />}</Route>

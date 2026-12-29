@@ -6,11 +6,13 @@ import (
 	"net/http"
 
 	"github.com/roobir/f12/internal/auth"
+	"github.com/roobir/f12/internal/model"
 	"github.com/roobir/f12/internal/rulepack"
 )
 
 func (s *Server) ruleRoutes(mux *http.ServeMux) {
 	s.read(mux, "GET /api/v1/rules", auth.RoleReader, func(r *http.Request) (any, error) { return s.Rules.Status(r.Context()) })
+	s.read(mux, "GET /api/v1/apps", auth.RoleReader, func(*http.Request) (any, error) { return model.BuiltInApps(), nil })
 	s.read(mux, "GET /api/v1/rules/offer", auth.RoleOperator, func(r *http.Request) (any, error) {
 		offer, err := s.Rules.Check(r.Context())
 		if err != nil {

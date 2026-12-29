@@ -16,6 +16,7 @@ func TestEveryKindSurvivesReplacingTheDraft(t *testing.T) {
 		Rewrites: []model.RewriteProfile{{ID: "r", Name: "r", Match: "a.test", To: "b.test"}},
 		TLS:      []model.TLSProfile{{ID: "t", Name: "t", MinVersion: "1.3"}},
 		WAF:      []model.WAFProfile{{ID: "w", Name: "w", Paranoia: 2, Threshold: 5, BodyKB: 64}},
+		Apps:     []model.App{{ID: "a", Name: "a", Parts: []model.AppPart{{PathKind: "prefix", Path: "/a", Body: true}}}},
 		Scripts:  []model.Script{{ID: "l", Name: "l", Source: "function envoy_on_request(h) end"}},
 		Identity: []model.IdentityProvider{{ID: "i", Name: "i", Issuer: "https://i.test", ClientID: "c", Groups: "groups",
 			AuthorizationURL: "https://i.test/a", TokenURL: "https://i.test/t", KeysURL: "https://i.test/k"}},

@@ -34,7 +34,7 @@ pct)
 	exec)
 		shift # --
 		case "$*" in
-		*apt-get* | getent*) ;; # the machine stays as it is
+		*apt-get* | getent* | *harden.sh*) ;; # the machine stays as it is
 		*) exec "$@" ;;
 		esac
 		;;

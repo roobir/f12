@@ -1,0 +1,11 @@
+# Security fixes are only installed if that is switched on in F12, under System.
+[Unit]
+Description=Nightly look for updates of the system below F12
+
+[Timer]
+OnCalendar=*-*-* 03:00
+RandomizedDelaySec=2h
+Persistent=true
+
+[Install]
+WantedBy=timers.target

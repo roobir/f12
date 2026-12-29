@@ -16,6 +16,7 @@ import (
 
 	"github.com/roobir/f12/internal/access"
 	"github.com/roobir/f12/internal/agent"
+	"github.com/roobir/f12/internal/base"
 	"github.com/roobir/f12/internal/control"
 	"github.com/roobir/f12/internal/engine"
 	"github.com/roobir/f12/internal/hosts"
@@ -106,7 +107,7 @@ func Agent(ctx context.Context, c Config) error {
 		return err
 	}
 	a, err := agent.New(agent.Options{DataDir: c.DataDir, Copy: c.settingsCopy(), RulesDir: rulepack.Dir(c.DataDir), Machine: c.machine(), HTTPS: served.Address(c.Bind, c.HTTPSPort), Node: engine.LocalNode,
-		Version: release.Current, Engine: c.Engine, Code: c.joinCode, Attacks: found, Blocklist: blocked, Updates: updates, Requests: requests}, x)
+		Version: release.Current, Engine: c.Engine, Code: c.joinCode, Attacks: found, Blocklist: blocked, Updates: updates, Requests: requests, Base: base.Client{Socket: c.BaseSocket}}, x)
 	if err != nil {
 		return err
 	}

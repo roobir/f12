@@ -19,9 +19,19 @@ activate() {
 	ln -sfn "$1" "$root/current"
 	install -m 0644 "$1/f12.service" "$1/f12-ports.service" /etc/systemd/system/
 	install -m 0755 "$1/f12" /usr/local/bin/f12
+	if [ -f "$1/f12-base.socket" ]; then
+		install -m 0644 "$1"/f12-base* /etc/systemd/system/
+	else # a version before 0.1.5 has no helper for the system
+		systemctl disable --quiet --now f12-base.socket f12-base-nightly.timer 2>/dev/null || true
+		rm -f /etc/systemd/system/f12-base*
+	fi
 	systemctl daemon-reload
 	systemctl enable --quiet f12-ports f12
 	systemctl restart f12-ports f12
+	if [ -f "$1/f12-base.socket" ]; then
+		systemctl enable --quiet --now f12-base.socket f12-base-nightly.timer
+		systemctl try-restart --no-block f12-base # waits for an update of the system that is still running
+	fi
 }
 
 healthy() (

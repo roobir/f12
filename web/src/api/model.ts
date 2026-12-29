@@ -1,9 +1,10 @@
 // The configuration objects, field for field as in internal/model.
 import type { CrowdSec } from "./crowdsec";
 import type { IdentityProvider, SiteSignIn } from "./identity";
-import type { SiteWAF, WAFProfile } from "./waf";
+import type { PatchChoices } from "./patches";
+import type { App, SiteWAF, WAFProfile } from "./waf";
 
-export type { Exclusion, SiteWAF, WAFProfile } from "./waf";
+export type { App, AppPart, Exclusion, SiteWAF, WAFProfile } from "./waf";
 
 export type MemberState = "enabled" | "drain" | "offline";
 export type Member = { address: string; port: number; weight: number; group: number; state: MemberState };
@@ -122,6 +123,7 @@ export type Settings = {
   publicHttpsPort: number;
   tryForSecs?: number;
   crowdSec?: CrowdSec;
+  patches?: PatchChoices;
 };
 
 export type Bodies = {
@@ -131,6 +133,7 @@ export type Bodies = {
   rewrites: Rewrite;
   tls: TLSProfile;
   waf: WAFProfile;
+  apps: App;
   scripts: Script;
   identity: IdentityProvider;
   settings: Settings;

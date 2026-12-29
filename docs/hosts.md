@@ -28,6 +28,8 @@ the connection, so a firewall needs one rule: from the host to port 8182 of the 
   checks the signature itself, and the first one that fails ends it. From 0.1.2 on, hosts can do this. An older host, another proxy
   engine or another kind of processor needs a new container image; the page has the commands.
 
+- **Updates of Debian** below each host in a Proxmox container are under **System** too, see [Proxmox](proxmox.md#updates-of-debian).
+
 `docker compose exec control f12 node list`, `node token create` and `node revoke` do the same without a browser.
 
 | Setting | Purpose |

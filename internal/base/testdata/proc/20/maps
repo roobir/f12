@@ -1,0 +1,2 @@
+7f00-7f01 rw-s 00000000 00:01 9 /memfd:x (deleted)
+7f00-7f01 r-xp 00000000 fe:00 123 /usr/lib/x.so

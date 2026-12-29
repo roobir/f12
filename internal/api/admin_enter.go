@@ -15,7 +15,7 @@ import (
 // enter signs the person in who came back, or returns the reason why not.
 func (s *Server) enter(w http.ResponseWriter, r *http.Request) (reason string) {
 	ctx := r.Context()
-	key := "ip " + clientIP(r)
+	key := limitKey(r)
 	if err := s.attempt(key); err != nil {
 		return reasonWait
 	}

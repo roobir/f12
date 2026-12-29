@@ -140,6 +140,7 @@ function group(objects: Stored[] | null): Draft {
     rewrites: [],
     tls: [],
     waf: [],
+    apps: [],
     scripts: [],
     identity: [],
     settings: [],

@@ -11,6 +11,8 @@ type Config struct {
 	TLS      []TLSProfile     `json:"tls"`
 	WAF      []WAFProfile     `json:"waf"`
 	Scripts  []Script         `json:"scripts,omitempty"`
+	// Apps are those that people described themselves, beside BuiltInApps.
+	Apps []App `json:"apps,omitempty"`
 	// Identity lists where visitors can sign in.
 	Identity []IdentityProvider `json:"identity,omitempty"`
 	Settings Settings           `json:"settings"`
@@ -28,6 +30,8 @@ type Settings struct {
 	TryForSecs int `json:"tryForSecs"`
 	// CrowdSec blocks addresses with a bad reputation.
 	CrowdSec *CrowdSec `json:"crowdSec,omitempty"`
+	// Patches says what virtual patches do. Without it, all of them watch.
+	Patches *Patches `json:"patches,omitempty"`
 }
 
 // Site kinds.

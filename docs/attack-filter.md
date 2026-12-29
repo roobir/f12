@@ -53,6 +53,8 @@ Know its limits:
 
 - It reads the first 128 KB of a body (up to 512 KB with a filter profile). What follows passes unread, unless the
   profile refuses larger bodies.
+- It reads plain text and lines of JSON (`text/plain`, `application/x-ndjson`) like a form, as many apps take JSON under any name.
+  Bodies without a type are refused. More than 1000 `&` in such a text count as too many parameters.
 - It does not read bodies that call themselves an image, video, archive, PDF or gRPC. The sender chooses that name, so
   an app that ignores the content type gets such a body unchecked.
 - WebSocket messages and answers from the app are not read.
@@ -67,10 +69,29 @@ The **learning report** of a site, under **Attacks**, groups what the filter fou
 site, so that F12 makes an exception for it, and leave the rest to be blocked. **Start blocking** does both, and you publish as
 always. The hints beside each finding are only that: look at the examples.
 
-## Nextcloud and Git
+## Virtual patches
+
+A virtual patch stops the attack on one known vulnerability, such as a CVE in WordPress or Confluence, until the app itself is updated.
+**Protection > Virtual patches** lists them all, with a search and filters, and shows how often each one matched.
+
+- Each patch is **off**, **watches** or **blocks**. New ones watch: they note a match under **Attacks** and stop nobody.
+  Choose **Block these** once a few days show no harmless requests.
+- A patch that blocks does so on sites whose filter is only learning, too. A site without a filter has no patches.
+- A site can choose for itself, under **Attack filter > Virtual patches** on its page: **Block**, **Watch** or **Off** instead of **Like all
+  sites**. Patches that are off for all sites stay off.
+- F12 resolves `../` and `..;/` in an address before it looks, and the app gets the resolved address. So a few patches for such tricks have
+  nothing left to find: the trick is gone, and **Attacks** does not show it.
+- Some carry a warning, because they also match requests that can be normal. Those only block if you choose it for that patch.
+- They recognise known attacks, and often only the published form of one. **Update the app all the same.**
+- New patches have their own releases, without an update of F12. The page looks for them, or takes a file without internet access.
+
+Most come from the [CrowdSec hub](https://github.com/crowdsecurity/hub) (MIT licence). CrowdSec itself is not needed.
+
+## Apps
 
 Their normal requests look like attacks: synchronising uses commands that websites do not have, and a stored file or a commit can
-contain anything. Choose **App** in the attack filter of the site, so that you do not need exceptions for this:
+contain anything. Choose **App** in the attack filter of the site, so that you do not need exceptions for this. **Protection > Apps** lists them all, among them
+WordPress, Grafana, Home Assistant, Proxmox and AI chats. Two examples:
 
 | App | Allows | Not searched for attacks |
 |---|---|---|
@@ -82,11 +103,19 @@ Other WebDAV servers can use the first setting too, but F12 searches their files
 Everything else is checked as on other sites, including signing in, searching and the address of these requests. Keep the site on
 **Learning** for a few days all the same, as apps inside Nextcloud can have requests of their own.
 
+**An app of your own:** choose **Add app**, or copy a built-in one and change the copy. It says which commands, headers and fields are normal,
+and which paths get their own treatment. A change goes to every site with that app when you publish. Keep what is not searched
+as small as possible, and look at the site with **Test the filter** afterwards.
+
 ## Hidden steps to another folder
 
 Every site refuses addresses such as `/open/..%2fadmin` with the answer 400, whatever the filter does. They could get past a
 rule for `/open`, because some apps decode them after F12 has decided. An encoded slash in a name, such as
 `group%2Fproject`, is fine.
+
+A rule that denies a path, admits only some networks or limits requests also covers other spellings that apps may read as the same,
+such as `//admin`, `/admin%2Fusers`, `/;/admin` and `/Admin`. If the rule also changes the path, those get the answer 400. This is not so for
+rules with a regular expression: write that so that it covers them. Such a rule is a second line of defence; the app should ask for a password too.
 
 ## Testing the filter of a site
 

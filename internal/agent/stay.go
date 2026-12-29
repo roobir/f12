@@ -89,7 +89,7 @@ func (a *Agent) tell(ctx context.Context, c *atomic.Pointer[client]) error {
 		r := a.proxy.report()
 		r.Version, r.Engine, r.Started = a.opt.Version, a.opt.Engine, a.started.Unix()
 		r.EngineUp, r.Standby, r.Shared = a.opt.Machine.Report(ctx)
-		r.Updates = a.updatesReport(ctx)
+		r.Updates, r.Base = a.updatesReport(ctx), a.opt.Base.Status(ctx)
 		if watched {
 			s := sampler.Sample(ctx)
 			r.Sample = &s
@@ -108,12 +108,13 @@ func (a *Agent) tell(ctx context.Context, c *atomic.Pointer[client]) error {
 		watched, check = reply.Watched, reply.Check
 		if err == nil {
 			a.update(ctx, reply.Update, c.Load())
+			a.tend(ctx, reply.Base)
 		}
 		if reply.Standby != nil {
 			a.opt.Machine.Set(ctx, *reply.Standby)
 		}
 		every := reportEvery
-		if watched || len(check) > 0 {
+		if watched || len(check) > 0 || reply.Base != "" || r.Base != nil && r.Base.Job.Running() {
 			every = whenWatched
 		}
 		select {
@@ -123,28 +124,4 @@ func (a *Agent) tell(ctx context.Context, c *atomic.Pointer[client]) error {
 		case <-time.After(every):
 		}
 	}
-}
-
-// renew replaces key and certificate. The old ones stay in use if anything goes wrong.
-func (a *Agent) renew(ctx context.Context, c *atomic.Pointer[client]) error {
-	key, csr, err := request()
-	if err != nil {
-		return err
-	}
-	var got link.Certificate
-	if err := c.Load().send(ctx, link.RenewPath, link.RenewRequest{Request: csr}, &got); err != nil {
-		return err
-	}
-	id, err := next(a.id.Address, a.id.CodeHash, key, got)
-	if err != nil {
-		return err
-	}
-	if err := id.save(a.opt.DataDir); err != nil {
-		return err
-	}
-	a.id = id
-	old := c.Swap(id.client())
-	old.http.CloseIdleConnections()
-	slog.Info("renewed this host's certificate", "valid until", id.pair.Leaf.NotAfter)
-	return nil
 }

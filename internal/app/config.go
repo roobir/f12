@@ -10,6 +10,7 @@ import (
 	"runtime"
 	"syscall"
 
+	"github.com/roobir/f12/internal/base"
 	"github.com/roobir/f12/internal/engine"
 	"github.com/roobir/f12/internal/feed"
 	"github.com/roobir/f12/internal/launcher"
@@ -58,6 +59,7 @@ type Config struct {
 	Image          string // version baked into the image, told by the launcher
 	Engine         string
 	Envoy          string // path to the binary
+	BaseSocket     string // of the helper that updates the system, where there is one
 	Rules          string // firewall rules in the image; the filter is off where they are missing
 }
 
@@ -88,7 +90,7 @@ func FromEnv() Config {
 			Generated: filepath.Join(data, "secrets.key")},
 		Database: store.Postgres{URL: os.Getenv("F12_DATABASE_URL"), Password: databasePassword}, Name: env("F12_NAME", name),
 		UpdateSource: env("F12_UPDATE_SOURCE", feed.Default), Launched: launched, Image: image, Engine: env(launcher.EngineVar, release.Engine), Envoy: env("F12_ENVOY", engine.DefaultBinary),
-		Rules: env("F12_RULES", rulesDir)}
+		Rules: env("F12_RULES", rulesDir), BaseSocket: env("F12_BASE_SOCKET", base.Socket)}
 }
 
 func (c Config) installation() (release.Installation, error) {

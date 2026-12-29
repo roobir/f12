@@ -37,7 +37,7 @@ func (s *Server) examine(r *http.Request) (any, error) {
 		return nil, httpError{http.StatusConflict, "this F12 runs without the attack filter"}
 	}
 	profile := cfg.WAFProfile(site.WAF.ProfileID)
-	result, err := exam.Run(r.Context(), site, profile, in.Filters()[0], exam.Options{Brief: r.URL.Query().Get("brief") != ""})
+	result, err := exam.Run(r.Context(), site, profile, in.Filters(cfg)[0], exam.Options{Brief: r.URL.Query().Get("brief") != ""})
 	if errors.Is(err, exam.ErrBusy) {
 		return nil, httpError{http.StatusConflict, err.Error()}
 	} else if err != nil {

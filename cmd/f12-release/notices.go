@@ -58,6 +58,7 @@ func parts(ctx context.Context, root string) ([]part, error) {
 	all := slices.Concat([]part{
 		{"Envoy", envoy, "https://github.com/envoyproxy/envoy", apache},
 		{"JetBrains Mono", "", "https://github.com/JetBrains/JetBrainsMono", []string{filepath.Join(root, "docs/design/fonts/LICENSE-JetBrainsMono")}},
+		{"CrowdSec Hub", "", "https://github.com/crowdsecurity/hub", []string{filepath.Join(root, "internal/patch/LICENSE-CrowdSec-Hub")}}, // virtual patches come from it
 		{"Go standard library", strings.TrimPrefix(runtime.Version(), "go"), "https://go.dev", []string{filepath.Join(goRoot(ctx), "LICENSE")}},
 	}, modules, packages)
 	return all, nil

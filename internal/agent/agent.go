@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/roobir/f12/internal/access"
+	"github.com/roobir/f12/internal/base"
 	"github.com/roobir/f12/internal/blocklist"
 	"github.com/roobir/f12/internal/standby"
 	"github.com/roobir/f12/internal/waf/attack"
@@ -37,6 +38,8 @@ type Options struct {
 	Requests *access.Buffer
 	// Updates installs versions from the control host; nil leaves that to the container image.
 	Updates *Updates
+	// Base is the helper that updates the system of this host, if there is one.
+	Base base.Client
 }
 
 // Agent keeps one host connected.

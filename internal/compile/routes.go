@@ -102,7 +102,7 @@ func (c *compiler) virtualHost(s model.Site, scheme string) *routev3.VirtualHost
 			Action: respond(404, "There is no such page.\n")})
 	}
 	for _, r := range s.Rules {
-		v.Routes = append(v.Routes, c.ruleRoute(s, r, scheme))
+		v.Routes = append(v.Routes, c.ruleRoutes(s, r, scheme)...)
 	}
 	v.Routes = append(v.Routes, c.forward(s, model.Rule{PoolID: s.PoolID}, everyPath(), scheme))
 	return v

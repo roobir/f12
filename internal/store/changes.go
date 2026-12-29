@@ -85,6 +85,9 @@ func split(c *model.Config) (out []named, err error) {
 	for _, v := range c.WAF {
 		push("waf", v.ID, v.Name, v)
 	}
+	for _, v := range c.Apps {
+		push("apps", v.ID, v.Name, v)
+	}
 	for _, v := range c.Scripts {
 		push("scripts", v.ID, v.Name, v)
 	}

@@ -64,7 +64,7 @@ func Run(ctx context.Context, s model.Site, p model.WAFProfile, f waf.Filter, o 
 	start := time.Now()
 	out := &Result{Rules: f.Rules.Version, Level: p.Paranoia, Threshold: p.Threshold, BodyKB: p.BodyKB, Mode: s.WAF.Mode}
 	f.Socket, f.Trial, s.WAF.Mode = "", false, model.WAFBlock // only Envoy reports
-	cases, host := CasesFor(s.WAF.App), hostOf(s)
+	cases, host := CasesFor(kindOf(s.WAF.App, f.Config)), hostOf(s)
 	with, err := ask(ctx, s, p, f, host, cases)
 	if err != nil {
 		return nil, err
@@ -93,6 +93,16 @@ func Run(ctx context.Context, s model.Site, p model.WAFProfile, f waf.Filter, o 
 	}
 	out.Millis = time.Since(start).Milliseconds()
 	return out, nil
+}
+
+// kindOf returns the built-in app that this one is, or started as a copy of: its requests should still work.
+func kindOf(app string, c *model.Config) string {
+	if c != nil {
+		if own := c.App(app); own != nil && own.Base != "" {
+			return own.Base
+		}
+	}
+	return app
 }
 
 // hostOf returns a name that the site answers to.

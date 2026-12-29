@@ -16,6 +16,7 @@ import (
 	"github.com/roobir/f12/internal/admintls"
 	"github.com/roobir/f12/internal/api"
 	"github.com/roobir/f12/internal/authority"
+	"github.com/roobir/f12/internal/base"
 	"github.com/roobir/f12/internal/blocklist"
 	"github.com/roobir/f12/internal/control"
 	"github.com/roobir/f12/internal/engine"
@@ -127,12 +128,12 @@ func (c Config) start(ctx context.Context, g *errgroup.Group, st *store.Store) e
 		return err
 	}
 	meter := machine.New(c.DataDir)
-	watcher := &watch.Service{Store: st, Control: ctl, Hosts: fleet, Live: hub, Machine: meter, CrowdSec: reputation, Syslog: siem, Local: local}
+	watcher := &watch.Service{Store: st, Control: ctl, Hosts: fleet, Live: hub, Machine: meter, CrowdSec: reputation, Syslog: siem, Local: local, Base: base.Client{Socket: c.BaseSocket}}
 	if err := watcher.Start(ctx); err != nil {
 		return err
 	}
 	server := &api.Server{Watch: watcher, Store: st, Control: ctl, ACME: manager, Own: own, HTTPS: served.Address(c.Bind, c.HTTPSPort), Live: hub, Hosts: fleet, Rules: firewall, CrowdSec: reputation, Syslog: siem,
-		Machine: c.machine(), Envoy: c.Envoy, RunDir: c.RunDir}
+		Machine: c.machine(), Base: base.Client{Socket: c.BaseSocket}, Envoy: c.Envoy, RunDir: c.RunDir}
 	handler, err := c.handler(ctx, server, releases)
 	if err != nil {
 		return err

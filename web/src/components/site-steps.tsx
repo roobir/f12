@@ -5,7 +5,7 @@ import { type SitePath, stateNames } from "@/lib/site-view";
 import { cn } from "@/lib/utils";
 import { State } from "./state";
 
-const filters = { "": "", learn: "Learning", block: "Blocking" };
+const filters = { "": "", learn: "Learning", block: "Blocking", patches: "Virtual patches" };
 const shown = 3; // servers by name
 
 export function SiteSteps({ path, maintenance }: { path: SitePath; maintenance: boolean }) {

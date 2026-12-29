@@ -5,6 +5,7 @@ package rules
 import (
 	"context"
 
+	"github.com/roobir/f12/internal/patch"
 	"github.com/roobir/f12/internal/store"
 )
 
@@ -104,4 +105,17 @@ func extra(a, b map[int]bool) (n int) {
 		}
 	}
 	return n
+}
+
+// Patches returns the list in use.
+func (s *Service) Patches() *patch.Catalogue {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.patches
+}
+
+func (s *Service) setPatches(c *patch.Catalogue) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.patches = c
 }

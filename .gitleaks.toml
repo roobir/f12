@@ -5,3 +5,7 @@ useDefault = true
 [[allowlists]]
 description = "Ordinary requests of the filter test, with an invented session cookie"
 paths = ['''^internal/waf/exam/own\.json$''']
+
+[[allowlists]]
+description = "Published attacks on known vulnerabilities, with invented tokens, that virtual patches are tested with"
+paths = ['''^cmd/f12-patches/attacks\.json$''', '''^internal/patch/testdata/attacks\.json$''']

@@ -10,6 +10,7 @@ const kinds = [
   ["monitors", "Health monitor"],
   ["rewrites", "Host rewrite"],
   ["scripts", "Script"],
+  ["apps", "App"],
   ["tls", "TLS profile"],
   ["waf", "Filter profile"],
   ["identity", "Sign-in provider"],

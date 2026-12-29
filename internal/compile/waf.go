@@ -38,8 +38,11 @@ func (c *compiler) wafFilters() []*hcmv3.HttpFilter {
 
 // wafRoutes switches the filters of one site on.
 func (c *compiler) wafRoutes(s model.Site, out map[string]*anypb.Any) {
-	for _, f := range c.WAF.Filters() {
+	for _, f := range c.WAF.Filters(c.Config) {
 		name := filterWAF
+		if f.Trial && s.WAF.Mode == model.WAFPatches {
+			continue // it uses none of the rules on trial
+		}
 		if f.Trial {
 			name = filterTrial
 		}
@@ -59,9 +62,9 @@ func (c *compiler) wafRoute(s model.Site, f waf.Filter) *anypb.Any {
 // packs lists the rules that a host needs for these settings.
 func (c *compiler) packs() []rulepack.Ref {
 	for _, s := range c.Config.Sites {
-		if s.Enabled && s.WAF.Mode != model.WAFOff && c.WAF.Available() {
+		if s.Enabled && s.WAF.Mode != model.WAFOff && s.WAF.Mode != model.WAFPatches && c.WAF.Available() {
 			out := []rulepack.Ref{}
-			for _, f := range c.WAF.Filters() {
+			for _, f := range c.WAF.Filters(c.Config) {
 				out = append(out, f.Rules.Ref)
 			}
 			return out

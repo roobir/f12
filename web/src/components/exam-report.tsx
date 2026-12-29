@@ -74,6 +74,7 @@ export function ExamReport({ result }: { result: ExamResult }) {
 const modes: Record<ExamResult["mode"], string> = {
   block: "This site is on Blocking.",
   learn: "This site is on Learning, so attacks still reach the app.",
+  patches: "This site uses only virtual patches, so most of these attacks reach the app.",
   "": "The filter of this site is off, so attacks still reach the app.",
 };
 
