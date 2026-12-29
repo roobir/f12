@@ -64,7 +64,10 @@ pct)
 	start) lxc-start -n "$id" ;;
 	reboot) lxc-stop -n "$id" -t 60 && lxc-start -n "$id" ;;
 	exec) exec lxc-attach -n "$id" --clear-env -v PATH=/usr/sbin:/usr/bin:/sbin:/bin -v "TERM=${TERM:-dumb}" -- "${@:2}" ;;
-	push) lxc-attach -n "$id" --clear-env -v PATH=/usr/bin:/bin -- sh -c 'umask 077 && cat >"$1" && chmod "$2" "$1"' push "$2" "${4:-0644}" <"$1" ;;
+	push)
+		# shellcheck disable=SC2016 # the shell in the container fills these in
+		lxc-attach -n "$id" --clear-env -v PATH=/usr/bin:/bin -- sh -c 'umask 077 && cat >"$1" && chmod "$2" "$1"' push "$2" "${4:-0644}" <"$1"
+		;;
 	esac
 	;;
 esac
