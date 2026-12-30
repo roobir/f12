@@ -6,6 +6,7 @@ package patch
 import (
 	"bytes"
 	"crypto/ed25519"
+	_ "embed" // for the licence
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -15,6 +16,13 @@ import (
 )
 
 const purpose = "f12 virtual patches v1\n" // what the signature is for
+
+//go:embed LICENSE-CrowdSec-Hub
+var hubLicence string
+
+// Notice says where the patches come from, and under which licence.
+var Notice = "These virtual patches are F12's own form of rules from the CrowdSec Hub, https://github.com/crowdsecurity/hub. " +
+	"The source of each patch names the rule. Their licence:\n\n" + hubLicence
 
 // MaxFile limits a file with patches; 240 of them need 200 KB.
 const MaxFile = 4 << 20
@@ -29,6 +37,8 @@ type Offer struct {
 }
 
 type file struct {
+	// Notice goes with every copy, as the licence of the CrowdSec Hub asks. Older versions of F12 ignore it.
+	Notice string `json:"notice,omitempty"`
 	Offer
 	Catalogue
 }
@@ -38,7 +48,7 @@ func Sign(c *Catalogue, o Offer, key ed25519.PrivateKey) ([]byte, error) {
 	if err := c.check(); err != nil {
 		return nil, err
 	}
-	raw, err := json.Marshal(file{o, *c})
+	raw, err := json.Marshal(file{Notice, o, *c})
 	if err != nil {
 		return nil, err
 	}

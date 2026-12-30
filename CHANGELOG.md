@@ -5,6 +5,20 @@ the versions follow [SemVer](https://semver.org).
 
 ## [Unreleased]
 
+## [0.1.8] - 2026-12-30
+
+**The licences of everything in F12, complete.** Nothing changes for your sites. Install it from **System > Check for updates**, without
+interrupting traffic. It is not urgent. The complete notices are a file of the image and of the package for Proxmox, so they come with those.
+
+### Changed
+- The notices also name the software inside Envoy, with its licences. Envoy's image does not bring them
+- Files with virtual patches bring the licence of the CrowdSec Hub, where the rules come from
+- The guide says what F12 connects to, and how to stop it. There is no telemetry
+- A new dependency under a licence that was not allowed before stops the tests
+
+### Fixed
+- The charts on the page of a site no longer touch the list of hosts below them
+
 ## [0.1.7] - 2026-12-30
 
 **See what F12 does, and what it did.** Install it from **System > Check for updates**, without interrupting traffic. Update the other
@@ -185,7 +199,7 @@ this once; from the next version on, their control host updates them.
 
 ## [0.1.1] - 2026-12-26
 
-**A security update of the attack filter. Install it soon.** Coraza 3.9.0 closes 117 vulnerabilities, five of them high. Many let a request
+**A security update of the attack filter. Install it soon.** The step from Coraza 3.8.1 to 3.9.0 closes 117 vulnerabilities, five of them high: 99 in 3.8.2 and 18 in 3.9.0. Many let a request
 hide an attack from the filter; others cost much processor time.
 
 **Check for updates cannot install this version,** because the filter is part of the proxy itself. Use the new image, or

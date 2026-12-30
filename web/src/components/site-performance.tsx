@@ -20,7 +20,7 @@ export function SitePerformance({ id }: { id: string }) {
   }
   const busy = now && now.perSecond > 0 ? now : undefined;
   return (
-    <section aria-label="Performance" className="grid @[120rem]:col-span-full grid-cols-[minmax(0,1fr)] gap-0.5">
+    <section aria-label="Performance" className="grid @[120rem]:col-span-full grid-cols-[minmax(0,1fr)] gap-4">
       <Card title="Performance" flush>
         <dl className="grid grid-cols-2 @2xl:grid-cols-3 @4xl:grid-cols-6">
           <Figure name="Requests/s">{now && perSecond(now.perSecond)}</Figure>
@@ -41,9 +41,7 @@ export function SitePerformance({ id }: { id: string }) {
           </Figure>
         </dl>
       </Card>
-      <div className="mt-3">
-        <TrafficOverTime site={id} />
-      </div>
+      <TrafficOverTime site={id} />
       {live?.hosts?.[id] && <SiteHosts shares={live.hosts[id]} />}
     </section>
   );
