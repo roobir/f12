@@ -136,3 +136,16 @@ func TestWiderSchema(t *testing.T) {
 		t.Error("the suggestion changed")
 	}
 }
+
+func TestTrackingIsNoPartOfTheApp(t *testing.T) {
+	visit := [4]string{"GET", "/a", " ", "ARGS_GET:q~3;ARGS_GET:utm_source~4;ARGS_GET:fbclid~9;"}
+	for _, list := range []*model.EndpointList{nil, {Tracking: true}, {}} {
+		want := 1
+		if list != nil && !list.Tracking {
+			want = 3
+		}
+		if out := after(t, list, visit); len(out) != 1 || len(out[0].Endpoint.Parameters) != want {
+			t.Errorf("%+v", out)
+		}
+	}
+}

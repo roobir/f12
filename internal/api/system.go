@@ -99,6 +99,11 @@ func (s *Server) stream(w http.ResponseWriter, r *http.Request) {
 	out := http.NewResponseController(w)
 	samples, stop := s.Live.Subscribe()
 	defer stop()
+	if raw, err := json.Marshal(s.Live.Past()); err != nil {
+		return
+	} else if _, err = fmt.Fprintf(w, "event: past\ndata: %s\n\n", raw); err != nil {
+		return
+	}
 	recheck := time.NewTicker(time.Minute)
 	defer recheck.Stop()
 	for {

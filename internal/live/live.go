@@ -51,6 +51,8 @@ type Sample struct {
 	Engine bool  `json:"engineUp"`
 	// Listed counts requests from listed addresses since the proxy started.
 	Listed int64 `json:"listed"`
+	// Connections are open to the proxy now.
+	Connections int64 `json:"connections"`
 	// ScriptErrors counts requests on which a script failed since the proxy started.
 	ScriptErrors int64               `json:"scriptErrors"`
 	Sites        map[string]Site     `json:"sites"`
@@ -60,4 +62,12 @@ type Sample struct {
 	Hosts map[string][]Share `json:"hosts,omitempty"`
 	// Early says that something is missing: a rate needs two readings, and other hosts need a moment to send theirs.
 	Early bool `json:"early,omitempty"`
+}
+
+// Open returns the open connections, or nil if the proxy did not answer.
+func (s Sample) Open() *int64 {
+	if !s.Engine {
+		return nil
+	}
+	return &s.Connections
 }

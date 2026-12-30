@@ -3,7 +3,7 @@ import { Link } from "wouter";
 import type { Health, Space } from "@/api/health";
 import { useChanges, useHealth, useStatus } from "@/api/queries";
 import { lasting } from "@/lib/events";
-import { cn, count } from "@/lib/utils";
+import { bytes, cn, count } from "@/lib/utils";
 import { Failure } from "./form";
 import { Card, Loading } from "./layout";
 import { State } from "./state";
@@ -37,8 +37,14 @@ export function HealthPanel() {
   );
 }
 
-const Machine = ({ health: { cpu, memory, disk } }: { health: Health }) => (
-  <div className="grid gap-3.5">
+export const Machine = ({
+  health: { cpu, memory, disk },
+  wide,
+}: {
+  health: Pick<Health, "cpu" | "memory" | "disk">;
+  wide?: boolean;
+}) => (
+  <div className={cn("grid gap-3.5", wide && "gap-x-8 @2xl:grid-cols-3")}>
     {cpu && (
       <Gauge
         name="Processor"
@@ -107,12 +113,4 @@ function Facts({ health }: { health: Health }) {
       <dd>{lasting(Date.now() / 1000 - health.startedAt)}</dd>
     </dl>
   );
-}
-
-const units = ["B", "KB", "MB", "GB", "TB", "PB"];
-
-function bytes(n: number): string {
-  const step = n > 0 ? Math.min(units.length - 1, Math.floor(Math.log2(n) / 10)) : 0;
-  const value = n / 1024 ** step;
-  return `${value.toFixed(value < 10 && step > 0 ? 1 : 0)} ${units[step]}`;
 }

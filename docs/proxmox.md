@@ -41,7 +41,8 @@ number of the container in place of `ID`:
 bash -c "$(curl -fsSL https://github.com/roobir/f12/releases/latest/download/f12-lxc.sh)" f12-lxc refresh ID
 ```
 
-The menu of the script offers it too. **System > Base system** shows it when a container needs it.
+Or start the script without `refresh ID`: if this host has an F12 container that is older than a new one would be, its first menu says what is
+missing and offers this. A container that was only updated inside F12 is found too. **System > Base system** shows it as well.
 
 1. It asks every site for its front page, and makes a snapshot. Some storages cannot do that, nor can Proxmox if a folder of the host is mounted in the
    container: then it makes a backup, which takes some minutes. `--backup-storage NAME` chooses where.

@@ -1,7 +1,7 @@
 // Which DNS service, and what F12 needs to use it.
 import type { Provider } from "@/api/acme";
 import { Field } from "./form";
-import { Input, Select } from "./ui/controls";
+import { Input, Select, Textarea } from "./ui/controls";
 
 export type Access = { provider: string; fields: Record<string, string> };
 type Props = {
@@ -36,18 +36,21 @@ export function ProviderFields({ providers, value, stored, onChange }: Props) {
               : undefined
           }
         >
-          {(c) => (
-            <Input
-              {...c}
-              mono
-              type={f.secret ? "password" : "text"}
-              autoComplete="off"
-              value={value.fields[f.name] ?? ""}
-              onChange={(e) =>
-                onChange({ provider: value.provider, fields: { ...value.fields, [f.name]: e.target.value } })
-              }
-            />
-          )}
+          {(c) => {
+            const same = {
+              ...c,
+              mono: true,
+              autoComplete: "off",
+              value: value.fields[f.name] ?? "",
+              onChange: (e: { target: { value: string } }) =>
+                onChange({ provider: value.provider, fields: { ...value.fields, [f.name]: e.target.value } }),
+            };
+            return provider.long?.includes(f.name) ? (
+              <Textarea {...same} rows={5} spellCheck={false} />
+            ) : (
+              <Input {...same} type={f.secret ? "password" : "text"} />
+            );
+          }}
         </Field>
       ))}
     </>

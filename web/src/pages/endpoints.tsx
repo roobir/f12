@@ -24,7 +24,7 @@ export function Endpoints() {
     const taken = new Set(draft?.endpoints.map((l) => l.body.name));
     let name = list.name;
     for (let i = 2; taken.has(name); i++) name = `${list.name} (${i})`;
-    const next = create("endpoints", { ...list, name });
+    const next = create("endpoints", { ...list, name, tracking: true });
     await saveDraft({ save: [next as Stored] });
     go(`/endpoints/${next.id}`);
   });

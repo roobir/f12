@@ -6,7 +6,7 @@ import { Select } from "./ui/controls";
 
 type Choice = NonNullable<SiteWAF["patches"]> | "";
 
-const choices: readonly (readonly [Choice, string])[] = [
+export const choices: readonly (readonly [Choice, string])[] = [
   ["", "Like all sites"],
   ["block", "Block"],
   ["watch", "Watch"],
@@ -14,8 +14,9 @@ const choices: readonly (readonly [Choice, string])[] = [
 ];
 const about: Record<Choice, string> = {
   "": "Each patch does what it does on all sites.",
-  block: "Patches stop attacks here, also those that only watch on other sites. Patches that are off stay off.",
-  watch: "Patches only report what they find on this site, and stop nobody.",
+  block: "Patches stop attacks here, whatever they do on other sites. A patch that you turned off by itself stays off.",
+  watch:
+    "Patches only report what they find on this site, and stop nobody. A patch that you turned off by itself stays off.",
   off: "Patches do nothing on this site.",
 };
 

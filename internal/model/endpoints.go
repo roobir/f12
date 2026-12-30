@@ -11,6 +11,8 @@ type EndpointList struct {
 	Name      string     `json:"name"`
 	About     string     `json:"about,omitempty"`
 	Endpoints []Endpoint `json:"endpoints"`
+	// Tracking lets the parameters pass that other sites add to links, see TrackingParameters.
+	Tracking bool `json:"tracking,omitempty"`
 	// Schemas are JSON Schemas (draft 2020-12) by name, each complete in itself.
 	Schemas map[string]json.RawMessage `json:"schemas,omitempty"`
 }
@@ -32,6 +34,11 @@ type Endpoint struct {
 	Level    int   `json:"level,omitempty"`
 	RulesOff []int `json:"rulesOff,omitempty"`
 }
+
+// TrackingParameters is the expression for names that newsletters, search engines and social networks add to links. The filter
+// searches their values like all others.
+const TrackingParameters = `utm_[a-z_]{1,30}|fbclid|gclid|gclsrc|gbraid|wbraid|dclid|srsltid|_ga|_gl|msclkid|yclid|twclid|ttclid|igshid?|` +
+	`li_fat_id|lipi|trk|trk[A-Z][A-Za-z]{1,20}|trackingId|mc_cid|mc_eid|mkt_tok|_hsenc|_hsmi`
 
 // Where a parameter is.
 const (

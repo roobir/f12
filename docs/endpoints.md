@@ -18,6 +18,10 @@ be on Learning.
 
 After an import, F12 says what it could not take over. It never loads a file that the description only links to.
 
+When the app has a new version, open the list and choose **Compare with OpenAPI**. F12 shows which endpoints are new, which the description says
+otherwise, and which it does not have. Only new ones are selected at first. A changed endpoint takes over parameters and content from the description,
+keeps its note, filter level and rules, and learns again.
+
 ### Learning from traffic
 
 F12 writes down addresses, and the names, lengths and types of parameters. **It never writes down a value.** Numbers, UUIDs and long codes in a
@@ -52,7 +56,8 @@ does not allow, if you choose **Refuse**.
 - **Methods:** GET also allows HEAD. Browsers ask with OPTIONS before some requests to another site; F12 lets those pass.
 - **Parameters** in the path, address, headers or cookies: a type, a smallest and largest length or value, a list of values, or a pattern. A
   pattern for a part of the path is for that part alone, and never covers a slash. Unknown
-  parameters in the address are refused, unless you allow them. Unknown headers and cookies always pass.
+  parameters in the address are refused, unless you allow them. **Allow tracking parameters in links**, on the list, lets the ones pass that newsletters,
+  search engines and social networks add, such as `utm_source` and `fbclid`; the attack filter still searches them. Unknown headers and cookies always pass.
 - **Content:** its types and size, a schema for JSON, or the fields of a form. Without content, a request with a body is refused.
 - **Fields in base64:** the filter decodes them and searches what is inside. A value that is no base64 is refused.
 - **Filter level and rules that are off,** only for this endpoint. A sign-in page can stand level 3 where the rest of the site has 1.

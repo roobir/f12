@@ -7,6 +7,8 @@ export type Provider = {
   label: string;
   help: string;
   fields: { name: string; label: string; secret: boolean }[];
+  /** Names of the fields with several lines. */
+  long?: string[];
 };
 export type Account = {
   email: string;

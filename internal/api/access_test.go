@@ -11,7 +11,7 @@ import (
 
 func TestEverythingNeedsASession(t *testing.T) {
 	r := newRig(t)
-	for _, path := range []string{"me", "draft", "changes", "snapshots", "certificates", "acme/providers", "acme/account", "status", "live", "audit", "update", "users", "rules", "rules/offer", "attacks", "identity/secrets"} {
+	for _, path := range []string{"me", "draft", "changes", "snapshots", "certificates", "acme/providers", "acme/account", "status", "live", "audit", "update", "users", "rules", "rules/offer", "attacks", "identity/secrets", "history?range=day", "machines", "metrics-access"} {
 		r.expect(401, "GET", "/api/v1/"+path, "")
 	}
 	r.expect(401, "PUT", "/api/v1/identity/secrets", "{}")

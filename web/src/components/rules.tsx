@@ -22,7 +22,7 @@ export function RuleList({ rules, pools, signIn, onChange }: Props) {
     setOpen(rules.length);
   };
   return (
-    <Card title="Rules" action={<Button onClick={add}>Add rule</Button>}>
+    <Card id="rules" title="Rules" action={<Button onClick={add}>Add rule</Button>}>
       {rules.length === 0 && (
         <p className="text-muted">
           No rules: every request goes to the pool above. Rules can choose another pool, redirect or deny.

@@ -17,7 +17,7 @@ export function SiteScripts({ site, draft, change }: Props) {
   const nameOf = (id: string) => draft.scripts.find((s) => s.id === id)?.body.name ?? "A script that was just added";
   const left = draft.scripts.filter((s) => !chosen.includes(s.id)).map((s) => [s.id, s.body.name] as const);
   return (
-    <Card title="Scripts">
+    <Card id="scripts" title="Scripts">
       {chosen.length > 0 && (
         <ol className="mb-4 rounded-md border">
           {chosen.map((id, i) => (

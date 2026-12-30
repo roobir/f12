@@ -16,6 +16,7 @@ import (
 
 const (
 	checkEvery = time.Minute
+	// An order may take this long, and longer with a DNS service that is slow to show new records.
 	orderLimit = 10 * time.Minute
 	// Let's Encrypt allows five failures per name and hour, so retries start slowly.
 	firstRetry, lastRetry = 15 * time.Minute, 12 * time.Hour
@@ -120,7 +121,7 @@ func (m *Manager) issue(ctx context.Context, c store.Certificate) error {
 		return err
 	}
 	slog.Info("ordering certificate", "names", c.Names)
-	order, cancel := context.WithTimeout(ctx, orderLimit)
+	order, cancel := context.WithTimeout(ctx, a.patience())
 	defer cancel()
 	pair, err := m.obtain(order, a, c.Names, c.KeyKind)
 	if ctx.Err() != nil {

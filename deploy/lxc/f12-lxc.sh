@@ -2,7 +2,8 @@
 # size-exception: one file, because people download and read just this one.
 #
 # F12 in an LXC container on Proxmox VE 8.4 or later. Run it as root on the Proxmox host:
-#   bash f12-lxc.sh              shows a few menus, creates a container and installs F12 in it
+#   bash f12-lxc.sh              shows a few menus, creates a container and installs F12 in it. If this host has an
+#                                older F12 container, it offers to refresh that one first
 #   bash f12-lxc.sh update ID    installs the latest release in a container made by this script
 #   bash f12-lxc.sh refresh ID   the same, and leaves only what F12 needs in the container; goes back if a site stops
 #   bash f12-lxc.sh share ID ADDRESS   lets two F12 containers share one address
@@ -340,6 +341,42 @@ installed() {
 	done < <(pct list 2>/dev/null | awk 'NR > 1 && $2 == "running" { print $1, $NF }')
 }
 
+# latest prints the version that people would get, or nothing without a connection. It is only for a hint: fetch checks signatures.
+latest() {
+	[ -z "$package" ] || return 0
+	[ -z "$version" ] || { echo "$version" && return; }
+	curl -fsSL --proto '=https' --max-time 5 "$RELEASES/latest/download/SHA256SUMS" 2>/dev/null | sed -n 's/^# F12 \([0-9.]*\)$/\1/p' || true
+}
+
+# lacks ID LATEST says how a container differs from a new one, or nothing. The update button in F12 brings the latest
+# F12, but leaves the programs that containers from before 0.1.5 have; harden.sh leaves the file when they are gone.
+lacks() {
+	local have what=''
+	have=$(pct exec "$1" -- cat /opt/f12/current/VERSION 2>/dev/null) || return 0
+	[ -n "$have" ] || return 0
+	if [ -n "$2" ] && [ "$have" != "$2" ] && [ "$(printf '%s\n%s\n' "$have" "$2" | sort -V | tail -1)" = "$2" ]; then what="has $have, not $2"; fi
+	pct exec "$1" -- test -f /etc/apt/apt.conf.d/90f12 || what+="${what:+, and }more programs than it needs"
+	printf '%s' "$what"
+}
+
+# offer_refresh comes before the other menus if a container here is older than a new one would be.
+offer_refresh() {
+	local newest missing i first=''
+	local -a older=()
+	[ ${#containers[@]} -gt 0 ] || return 0
+	say "Looking at the F12 containers on this host"
+	newest=$(latest)
+	for ((i = 0; i < ${#containers[@]}; i += 2)); do
+		missing=$(lacks "${containers[i]}" "$newest")
+		[ -z "$missing" ] || older+=("${containers[i]}" "Refresh ${containers[i]}  $missing")
+	done
+	[ ${#older[@]} -gt 0 ] || return 0
+	pick first "You have F12 here, but not as a new container would be. Refresh it?" "${older[0]}" \
+		"${older[@]}" new "Not now       Set up another container"
+	[ "$first" != new ] || return 0
+	action=refresh ctid=$first
+}
+
 # choose_setup asks what people want to have, and sets the role that this container needs for it.
 choose_setup() {
 	local setup=''
@@ -348,6 +385,8 @@ choose_setup() {
 		return
 	fi
 	installed
+	offer_refresh
+	[ "$action" = create ] || return 0
 	pick setup "What do you want to set up?" solo \
 		solo "One container   F12 on its own. Choose this if you are not sure" \
 		first "Pair, first     F12 that shares an address with a second container" \

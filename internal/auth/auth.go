@@ -3,7 +3,6 @@
 package auth
 
 import (
-	"context"
 	"crypto/rand"
 	"crypto/sha256"
 	"crypto/subtle"
@@ -11,6 +10,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"runtime/debug"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -56,6 +56,7 @@ var hashing = make(chan struct{}, 2)
 func derive(password string, salt []byte) []byte {
 	hashing <- struct{}{}
 	defer func() { <-hashing }()
+	defer debug.FreeOSMemory() // sign-ins are rare, and Go would keep these 64 MiB for minutes
 	return argon2.IDKey([]byte(password), salt, argonTime, argonMemory, argonThreads, 32)
 }
 
@@ -110,33 +111,4 @@ func Token() string {
 func TokenHash(t string) string {
 	sum := sha256.Sum256([]byte(t))
 	return hex.EncodeToString(sum[:])
-}
-
-var decoy = Hash(Token())
-
-// CheckUser finds the user with this name and password.
-func CheckUser(ctx context.Context, s *store.Store, name, password string) (*store.User, error) {
-	u, err := s.UserByName(ctx, strings.ToLower(strings.TrimSpace(name)))
-	if errors.Is(err, store.ErrNotFound) {
-		Verify(password, decoy) // same work as for a real user, so timing reveals nothing
-		return nil, ErrDenied
-	} else if err != nil {
-		return nil, err
-	}
-	if !Verify(password, u.Password) {
-		return nil, ErrDenied
-	}
-	if u.TemporaryUntil > 0 && time.Now().Unix() >= u.TemporaryUntil {
-		return nil, ErrExpired
-	}
-	return u, nil
-}
-
-// StartSession signs a user in and returns the token for the cookie, and how long it lives.
-func StartSession(ctx context.Context, s *store.Store, u *store.User) (string, time.Duration, error) {
-	token, life := Token(), SessionLife
-	if u.External {
-		life = externalLife
-	}
-	return token, life, s.AddSession(ctx, TokenHash(token), u.ID, time.Now().Add(life))
 }

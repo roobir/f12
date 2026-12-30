@@ -7,12 +7,13 @@ Core Rule Set. Run it as one container at home, or as several hosts that take ov
 > **F12 is young.** Every change is tested, but only a few people use it so far. Run it beside what you have, and switch when you
 > trust it.
 
-- **Certificates** from Let's Encrypt over DNS-01, also wildcards, or from F12's own authority for your network, renewed by themselves
+- **Certificates** from Let's Encrypt over DNS-01 with many DNS providers, also wildcards, or from F12's own authority for your network, renewed by themselves
 - **Load balancing** with health checks, weights and standby servers
 - **Attack filter** for each site, which first learns what is normal and then blocks. It knows Nextcloud and Git
 - **Known attackers** stay out with a list from CrowdSec, and F12 shows who and why
 - **Sign-in** in front of any app, with OpenID Connect
 - **High availability:** two hosts share one address, and one takes over when the other fails
+- **Figures over time:** traffic, attacks and what F12 itself needs, for 90 days, or in Prometheus and Grafana
 - **Safe changes:** review, publish, go back. Signed updates that undo themselves if they fail
 
 ## A tour
@@ -44,7 +45,7 @@ With Docker:
 
 ```sh
 mkdir f12 && cd f12
-curl -fsSLO https://raw.githubusercontent.com/roobir/f12/v0.1.6/deploy/aio/compose.yaml
+curl -fsSLO https://raw.githubusercontent.com/roobir/f12/v0.1.7/deploy/aio/compose.yaml
 docker compose up -d
 docker compose exec f12 f12 setup-code   # the one-time code for the first sign-in
 ```

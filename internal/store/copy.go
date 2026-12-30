@@ -32,7 +32,7 @@ func (s *Store) copyTo(ctx context.Context, tx *txn, m Move) ([]Moved, error) {
 			return nil, fmt.Errorf("create the tables: %w", err)
 		}
 	}
-	for _, q := range []string{listedSchema, listedIndex} {
+	for _, q := range []string{listedSchema, listedIndex, figuresSchema, figuresIndex} {
 		if _, err := tx.ExecContext(ctx, q); err != nil {
 			return nil, err
 		}
@@ -57,6 +57,9 @@ func (s *Store) copyTo(ctx context.Context, tx *txn, m Move) ([]Moved, error) {
 	}
 	if m.Events {
 		if err := copyAll(s.events, eventTables); err != nil {
+			return nil, err
+		}
+		if err := copyAll(s.figures, []string{"figures"}); err != nil {
 			return nil, err
 		}
 	}

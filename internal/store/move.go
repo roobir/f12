@@ -133,6 +133,11 @@ func openSource(ctx context.Context, dir string, box *secrets.Box) (*Store, erro
 		return nil, errors.Join(err, settings.Close())
 	}
 	s.events = &database{DB: events, events: true}
+	figures, err := openFigures(ctx, dir)
+	if err != nil {
+		return nil, errors.Join(err, events.Close(), settings.Close())
+	}
+	s.figures = &database{DB: figures, events: true}
 	have, err := s.readable(ctx, SchemaVersion())
 	if err == nil && have != SchemaVersion() {
 		err = fmt.Errorf("the database has schema %d instead of %d; start this version of F12 on it once, then stop it", have, SchemaVersion())

@@ -8,6 +8,7 @@ import { Field, Form } from "@/components/form";
 import { Card, Page } from "@/components/layout";
 import { SiteAttacks } from "@/components/site-attacks";
 import { FilterMode } from "@/components/site-filter";
+import { SiteMap } from "@/components/site-map";
 import { SitePerformance } from "@/components/site-performance";
 import { Input, Switch } from "@/components/ui/controls";
 import { type Parts, parseTarget, type QuickSite, suggestsRewrite, toObjects } from "@/lib/quick";
@@ -49,6 +50,7 @@ export function QuickSiteForm({ existing }: { existing?: { form: QuickSite; part
   };
   return (
     <Page title={existing ? existing.form.host : "Add site"}>
+      {existing && draft && <SiteMap site={existing.parts.site.body} draft={draft} settings={false} />}
       {existing && <SitePerformance id={existing.parts.site.id} />}
       <Form onSubmit={save} error={saving.error}>
         <Card>

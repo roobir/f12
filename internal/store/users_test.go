@@ -85,7 +85,7 @@ func TestUsersOfTheFirstSchemaKeepWorking(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	old := &Store{db: &database{DB: db}, events: &database{DB: db}, box: box(t, 'a')}
+	old := &Store{db: &database{DB: db}, events: &database{DB: db}, figures: &database{DB: db}, box: box(t, 'a')}
 	if err := old.migrate(t.Context(), dir, migrations()[:1]); err != nil {
 		t.Fatal(err)
 	}

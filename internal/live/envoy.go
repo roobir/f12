@@ -17,6 +17,7 @@ type reading struct {
 	sites        map[string]counters
 	pools        map[string][]Member
 	scriptErrors int64
+	connections  int64
 }
 
 type counters struct {
@@ -27,7 +28,7 @@ type counters struct {
 // since turns two readings into rates. Counters restart at zero with Envoy, so a lower value
 // than before counts from zero.
 func (r reading) since(before *reading) Sample {
-	s := Sample{At: r.at.UnixMilli(), Engine: true, Sites: map[string]Site{}, Pools: r.pools, ScriptErrors: r.scriptErrors}
+	s := Sample{At: r.at.UnixMilli(), Engine: true, Sites: map[string]Site{}, Pools: r.pools, ScriptErrors: r.scriptErrors, Connections: r.connections}
 	for id, now := range r.sites {
 		site := Site{Millis: now.millis}
 		if before != nil {
@@ -48,6 +49,8 @@ func (r reading) since(before *reading) Sample {
 // scriptStat counts the failures of scripts, for all sites together.
 const scriptStat = "http.f12.lua.script.errors"
 
+const connectionStat = "server.total_connections"
+
 type envoy struct{ socket string }
 
 // siteStat finds what Envoy counts for a route, for the request limits of a site, and for its policy
@@ -58,7 +61,7 @@ var siteStat = regexp.MustCompile(`^(?:vhost|site|http\.f12\.rbac\.listed\.polic
 
 func (e envoy) read(ctx context.Context) (reading, error) {
 	r := reading{at: time.Now(), sites: map[string]counters{}}
-	raw, err := engine.Get(ctx, e.socket, "/stats?format=json&filter="+url.QueryEscape(siteStat.String()+"|^"+regexp.QuoteMeta(scriptStat)+"$"))
+	raw, err := engine.Get(ctx, e.socket, "/stats?format=json&filter="+url.QueryEscape(siteStat.String()+"|^(?:"+regexp.QuoteMeta(scriptStat)+"|"+regexp.QuoteMeta(connectionStat)+")$"))
 	if err != nil {
 		return r, err
 	}
@@ -112,8 +115,11 @@ func (r *reading) addStats(raw []byte) error {
 		r.sites[m[1]] = c
 	}
 	for _, s := range doc.Stats {
-		if s.Name == scriptStat {
+		switch s.Name {
+		case scriptStat:
 			r.scriptErrors = s.Value
+		case connectionStat:
+			r.connections = s.Value
 		}
 		if s.Histograms == nil {
 			set(s.Name, float64(s.Value))

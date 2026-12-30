@@ -13,6 +13,7 @@ import (
 	"github.com/roobir/f12/internal/base"
 	"github.com/roobir/f12/internal/control"
 	"github.com/roobir/f12/internal/crowdsec"
+	"github.com/roobir/f12/internal/history"
 	"github.com/roobir/f12/internal/hosts"
 	"github.com/roobir/f12/internal/launcher"
 	"github.com/roobir/f12/internal/live"
@@ -31,6 +32,7 @@ type Server struct {
 	ACME    *acme.Manager
 	Own     *authority.Service // signs for sites without a public authority
 	Live    *live.Hub
+	History *history.Recorder
 	Updater *update.Updater
 	// Launcher is nil when F12 runs without one, as in development.
 	Launcher *launcher.Client
@@ -89,6 +91,8 @@ func (s *Server) Handler() http.Handler {
 	s.listedRoutes(mux)
 	s.checkRoutes(mux)
 	s.syslogRoutes(mux)
+	s.historyRoutes(mux)
+	s.metricsRoutes(mux)
 	mux.HandleFunc("/api/", func(w http.ResponseWriter, _ *http.Request) {
 		fail(w, httpError{http.StatusNotFound, "no such endpoint"})
 	})

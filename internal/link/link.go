@@ -9,6 +9,7 @@ import (
 	"github.com/roobir/f12/internal/access"
 	"github.com/roobir/f12/internal/base"
 	"github.com/roobir/f12/internal/live"
+	"github.com/roobir/f12/internal/machine"
 	"github.com/roobir/f12/internal/waf/attack"
 )
 
@@ -69,6 +70,8 @@ type Report struct {
 	Problem string       `json:"problem,omitempty"`
 	Waiting bool         `json:"waiting,omitempty"`
 	Sample  *live.Sample `json:"sample,omitempty"`
+	// Machine is how the computer of the host is doing. An older host does not say it.
+	Machine *machine.Health `json:"machine,omitempty"`
 	// Millis is how long the control host took to answer the report before this one; zero if that is not
 	// known. Missed counts reports without an answer within MissedWithin.
 	Millis float64 `json:"millis,omitempty"`

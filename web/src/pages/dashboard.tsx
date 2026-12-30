@@ -1,5 +1,5 @@
 // The start page: is everything all right, how busy is it, and who is attacking.
-import { useLive, useLiveHistory } from "@/api/live";
+import { useLive } from "@/api/live";
 import { type Draft, useDraft, useHealth, useStatus } from "@/api/queries";
 import { AllSites } from "@/components/all-sites";
 import { AttackSummary, RecentAttacks } from "@/components/attack-summary";
@@ -9,7 +9,7 @@ import { Loading, Page } from "@/components/layout";
 import { Meters } from "@/components/meters";
 import { Problems } from "@/components/problems";
 import { type Mood, StatusBanner } from "@/components/status-banner";
-import { TrafficChart } from "@/components/traffic-chart";
+import { TrafficOverTime } from "@/components/traffic-over-time";
 import { NewVersion } from "@/components/update-offer";
 import { useAllowed } from "@/lib/roles";
 import { conditionOf } from "@/lib/site-view";
@@ -21,7 +21,6 @@ export function Dashboard() {
   const snapshot = useStatus().data?.snapshot;
   const auditor = useAllowed("auditor");
   const news = useNews(draft);
-  const points = useLiveHistory();
   if (!draft) return error ? <Failure error={error} /> : <Loading />;
   if (draft.sites.length === 0) {
     return (
@@ -39,10 +38,7 @@ export function Dashboard() {
       </StatusBanner>
       <NewVersion />
       <Meters draft={draft} />
-      <div className="grid grid-cols-[minmax(0,1fr)] gap-4 @4xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
-        <TrafficChart points={points} />
-        <HealthPanel />
-      </div>
+      <TrafficOverTime beside={<HealthPanel />} />
       <AllSites draft={draft} />
       <AttackSummary sites={draft.sites} />
       {auditor && <RecentAttacks sites={draft.sites} />}

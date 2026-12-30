@@ -19,6 +19,10 @@ export type Health = {
   cpu?: { percent: number; own: number; cores: number };
   memory?: Space;
   disk?: Space;
+  processes?: { name: "proxy" | "f12" | "launcher"; cpu: number; memory: number }[]; // percent of one processor, bytes
+  network?: { in: number; out: number }; // bytes per second
+  parts?: { name: string; size: number }[];
+  connections?: number;
   startedAt: number;
   database: "sqlite" | "postgres";
   saveProblem?: string;

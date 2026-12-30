@@ -95,3 +95,30 @@ func withoutSecrets(provider string, fields map[string]string) map[string]string
 
 // Check reports whether the settings are complete enough to create the provider.
 func (a *Account) Check() error { _, err := a.provider(); return err }
+
+// keepSecrets fills in the secrets that the browser left empty because it never got to see them.
+func (a *Account) keepSecrets(old *Account) {
+	keepFrom(a.Provider, a.Fields, old.Provider, old.Fields)
+	for _, s := range a.Services {
+		if i := slices.IndexFunc(old.Services, func(o Service) bool { return o.ID == s.ID }); i >= 0 {
+			keepFrom(s.Provider, s.Fields, old.Services[i].Provider, old.Services[i].Fields)
+		}
+	}
+}
+
+func keepFrom(provider string, fields map[string]string, oldProvider string, old map[string]string) {
+	if provider != oldProvider || fields == nil {
+		return
+	}
+	secret := secretFields(provider)
+	for name := range old {
+		if !slices.Contains(secret, name) && fields[name] != old[name] {
+			return // such as another address, which must not get the secret of this one
+		}
+	}
+	for _, name := range secret {
+		if fields[name] == "" {
+			fields[name] = old[name]
+		}
+	}
+}

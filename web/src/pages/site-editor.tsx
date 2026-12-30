@@ -1,5 +1,5 @@
 // Enterprise mode: every setting of a site.
-import { useLive } from "@/api/live";
+import { useEffect } from "react";
 import { Coverage } from "@/components/coverage";
 import { EditorPage } from "@/components/editor";
 import { Field } from "@/components/form";
@@ -12,13 +12,12 @@ import { named, SiteChoices } from "@/components/site-choices";
 import { SiteEndpoints } from "@/components/site-endpoints";
 import { SiteFilter } from "@/components/site-filter";
 import { SiteGroups } from "@/components/site-groups";
+import { SiteMap } from "@/components/site-map";
 import { SitePerformance } from "@/components/site-performance";
 import { SiteScripts } from "@/components/site-scripts";
 import { SiteSignIn } from "@/components/site-sign-in";
-import { SiteSteps } from "@/components/site-steps";
 import { Input, Select } from "@/components/ui/controls";
 import { type Editor, useEditor } from "@/lib/editor";
-import { pathOf } from "@/lib/site-view";
 
 const kinds = [
   ["http", "Website (HTTP and HTTPS)"],
@@ -34,8 +33,11 @@ export const SiteEditor = ({ id }: { id: string }) => (
 
 function Fields({ editor }: { editor: Editor<"sites"> }) {
   const { body: site, change, draft } = editor;
-  const live = useLive();
   const http = site.kind === "http";
+  // A link to one of the settings, such as #filter, arrives before they are there.
+  useEffect(() => {
+    if (window.location.hash) document.getElementById(window.location.hash.slice(1))?.scrollIntoView?.();
+  }, []);
   // Only what F12 decrypts can be filtered or counted.
   const changeKind = (kind: string) =>
     change({
@@ -49,7 +51,7 @@ function Fields({ editor }: { editor: Editor<"sites"> }) {
     });
   return (
     <>
-      {site.poolId && <SiteSteps path={pathOf(site, draft, live)} maintenance={site.maintenance} />}
+      {site.poolId && <SiteMap site={site} draft={draft} settings />}
       {http && !editor.isNew && <SitePerformance id={site.id} />}
       <Card title="General">
         <div className="grid gap-5 sm:grid-cols-2">

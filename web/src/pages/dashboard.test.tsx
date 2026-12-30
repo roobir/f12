@@ -47,7 +47,7 @@ test("no figures are made up while there is no live connection", async () => {
   open("/", answers);
   const meter = await screen.findByRole("link", { name: /Requests/ });
   expect(within(meter).getByText("-")).toBeTruthy();
-  expect(screen.getByRole("img", { name: "No figures yet" })).toBeTruthy();
+  expect(screen.getAllByRole("img", { name: "No figures yet" }).length).toBe(2);
 });
 
 test("a reader does not see requests of attackers", async () => {

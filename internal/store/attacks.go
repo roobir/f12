@@ -110,6 +110,7 @@ func (s *Store) AddAttacks(ctx context.Context, node string, events []attack.Eve
 	})
 	if err == nil {
 		learn()
+		s.countBlocked(events)
 	}
 	return err
 }

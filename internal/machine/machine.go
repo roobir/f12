@@ -17,6 +17,12 @@ type Health struct {
 	Memory    *Space `json:"memory,omitempty"`
 	Disk      *Space `json:"disk,omitempty"` // where F12 keeps its data
 	StartedAt int64  `json:"startedAt"`      // of F12, in Unix seconds
+	// Processes are the parts of F12 that run here, Network what passes the network cards, and Parts what F12 keeps on the disk.
+	Processes []Process `json:"processes,omitempty"`
+	Network   *Network  `json:"network,omitempty"`
+	Parts     []Part    `json:"parts,omitempty"`
+	// Connections are open to the proxy now; missing without a proxy.
+	Connections *int64 `json:"connections,omitempty"`
 }
 
 // CPU is a share of all processors, in percent.
@@ -44,6 +50,7 @@ type Meter struct {
 	mu     sync.Mutex
 	last   Health
 	before ticks
+	inner  inner
 }
 
 // ticks are counters of processor time.
@@ -81,11 +88,21 @@ func (m *Meter) Health() Health {
 	return m.last
 }
 
-func (m *Meter) measure() {
-	now, counted := readTicks()
-	next := Health{Memory: readMemory(), Disk: readDisk(m.dir), StartedAt: m.started.Unix()}
+// Connected notes how many connections the proxy has open; nil means that it does not answer.
+func (m *Meter) Connected(n *int64) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
+	m.last.Connections = n
+}
+
+func (m *Meter) measure() {
+	now, counted := readTicks()
+	disk, parts := readDisk(m.dir)
+	next := Health{Memory: readMemory(), Disk: disk, Parts: parts, StartedAt: m.started.Unix()}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	next.Processes, next.Network = m.inner.read(time.Now())
+	next.Connections = m.last.Connections
 	if counted {
 		next.CPU = now.since(m.before)
 		m.before = now

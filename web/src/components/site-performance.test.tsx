@@ -19,6 +19,7 @@ async function openSite() {
         send = (sites) =>
           this.onmessage?.({ data: JSON.stringify({ at: Date.now(), engineUp: true, listed: 0, sites, pools: null }) });
       }
+      addEventListener() {}
       close() {}
     },
   );

@@ -23,6 +23,7 @@ chmod 755 "$FAKE/bin/id" "$FAKE/bin/whiptail"
 export RESOLV_CONF=$FAKE/resolv.conf
 printf 'search lab.example. # home\nnameserver 127.0.0.1\nnameserver 192.0.2.53\n' >"$RESOLV_CONF"
 
+local_package=$script # without it, the script asks which version is the latest
 wrong() {
 	echo "FAIL  $*"
 	cat "$FAKE/screens" "$FAKE/out"
@@ -30,13 +31,14 @@ wrong() {
 }
 # menus "OPTIONS" ANSWER...: goes through the menus. Storage, templates and bridge are asked every time.
 menus() {
-	local -a options
+	local -a options from=()
+	[ -z "$local_package" ] || from=(--package "$local_package")
 	read -r -a options <<<"$1"
 	shift
 	: >"$FAKE/screens"
 	printf '%s\n' "$@" >"$FAKE/answers"
 	if python3 -c 'import os, pty, sys; sys.exit(os.WEXITSTATUS(pty.spawn(sys.argv[1:])))' \
-		bash "$script" --package "$script" ${options[@]+"${options[@]}"} >"$FAKE/out" </dev/null; then wrong "it was not cancelled"; fi
+		bash "$script" ${from[@]+"${from[@]}"} ${options[@]+"${options[@]}"} >"$FAKE/out" </dev/null; then wrong "it was not cancelled"; fi
 	grep -q "nothing was changed" "$FAKE/out" || wrong "no reason given"
 	if grep -q '^pct create' "$FAKE/calls"; then wrong "a container was created"; fi
 }
@@ -110,3 +112,52 @@ shows "Refresh container 123?"
 shows "refresh its control host first"
 if grep -qE '^pct (snapshot|push|reboot)' "$FAKE/calls"; then wrong "a cancelled refresh did something"; fi
 echo "ok    refresh offers only running containers with F12, and asks first"
+
+# From here on, the containers say which F12 they have, and the latest one is 0.1.7. 120 is older, 123 was updated in F12
+# but never hardened, and 124 is like a new one.
+cat >"$FAKE/bin/pct" <<'PCT'
+#!/bin/sh
+echo "pct $*" >>"$FAKE/calls"
+case $* in
+list) printf 'VMID Status Lock Name\n120 running f12\n121 running files\n123 running f12-b\n124 running f12-c\n' | grep -vE "$(cat "$FAKE/gone")" ;;
+"config 121") echo "description: files" ;;
+config*) echo "description: F12 reverse proxy (aio). Administration%3A port 8181" ;;
+status*) exit 1 ;; # the ID is free
+"exec 120 "*VERSION) echo 0.1.4 ;;
+exec*VERSION) echo 0.1.7 ;;
+"exec 124 "*90f12) ;;
+exec*90f12) exit 1 ;;
+esac
+PCT
+cat >"$FAKE/bin/curl" <<'CURL'
+#!/bin/sh
+[ ! -e "$FAKE/offline" ] || exit 6
+printf '# F12 0.1.7\nabc  file\n'
+CURL
+chmod 755 "$FAKE/bin/curl"
+echo nothing >"$FAKE/gone"
+local_package=''
+menus "" 123
+shows "Refresh 120  has 0.1.4, not 0.1.7, and more programs than it needs"
+shows "Refresh 123  more programs than it needs"
+hides "Refresh 124"
+shows "--default-item 120"
+shows "Refresh container 123?"
+hides "What do you want to set up?"
+menus "" new solo quick local local vmbr1
+shows "Create this container?"
+menus "--version 0.1.4" 123
+shows "Refresh 120  more programs than it needs"
+touch "$FAKE/offline"
+menus "" 120
+shows "Refresh 120  more programs than it needs"
+rm "$FAKE/offline"
+echo "ok    older containers are offered first, for each of the two reasons"
+
+echo '^12[03]' >"$FAKE/gone"
+menus "" solo quick local local vmbr1
+hides "Refresh 124"
+shows "Bring an F12 container that you have up to date"
+menus "--role aio" quick local local vmbr1
+hides "as a new container would be"
+echo "ok    nothing is offered if all containers are like new ones, or if options say what to do"

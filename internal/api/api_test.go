@@ -19,6 +19,7 @@ import (
 	"github.com/roobir/f12/internal/blocklist"
 	"github.com/roobir/f12/internal/control"
 	"github.com/roobir/f12/internal/crowdsec"
+	"github.com/roobir/f12/internal/history"
 	"github.com/roobir/f12/internal/hosts"
 	"github.com/roobir/f12/internal/live"
 	"github.com/roobir/f12/internal/machine"
@@ -77,6 +78,8 @@ func newSecondRig(t *testing.T) *rig {
 	if err := s.Watch.Start(t.Context()); err != nil {
 		t.Fatal(err)
 	}
+	s.History = history.New(st, func() map[string]machine.Health { return nil })
+	s.Live.Keep = s.History.Add
 	server := httptest.NewTLSServer(s.Handler())
 	t.Cleanup(server.Close)
 	r := &rig{t: t, api: s, store: st, server: server}

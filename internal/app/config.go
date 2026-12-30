@@ -20,14 +20,12 @@ import (
 	"github.com/roobir/f12/internal/store"
 )
 
-// ModeVar selects what this container does; every image sets it.
-const ModeVar = "F12_MODE"
-
-// The modes.
+// The modes of a container, which the launcher has to know too.
 const (
-	ModeAIO     = "aio"           // everything in one container
-	ModeControl = "control-plane" // settings and administration, no traffic
-	ModeData    = "data-plane"    // traffic only, with settings from a control host
+	ModeVar     = launcher.ModeVar
+	ModeAIO     = launcher.ModeAIO
+	ModeControl = launcher.ModeControl
+	ModeData    = launcher.ModeData
 )
 
 // rulesDir is where the image keeps the Core Rule Set for the first start.

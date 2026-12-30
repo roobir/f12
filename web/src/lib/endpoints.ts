@@ -55,6 +55,14 @@ export const sitesWith = (draft: Draft, id: string): string[] =>
 const key = (e: Endpoint) => `${e.methods.join(" ")} ${e.path}`;
 export const keyOf = (s: Suggestion): string => key(s.endpoint);
 
+/** Adds a schema under a name that is free, and returns the name. */
+export function placeSchema(schemas: Record<string, unknown>, wanted: string, schema: unknown): string {
+  let name = wanted;
+  for (let i = 2; schemas[name] !== undefined; i++) name = `${wanted}-${i}`;
+  schemas[name] = schema;
+  return name;
+}
+
 /** The list with what was learned. */
 export function accept(list: EndpointList, chosen: Suggestion[]): EndpointList {
   const next = { ...list, endpoints: [...list.endpoints], schemas: { ...list.schemas } };
@@ -62,10 +70,7 @@ export function accept(list: EndpointList, chosen: Suggestion[]): EndpointList {
     const endpoint = structuredClone(s.endpoint);
     const wanted = endpoint.body?.schema;
     if (endpoint.body && wanted && s.schema !== undefined) {
-      let name = wanted;
-      for (let i = 2; next.schemas[name] !== undefined; i++) name = `${wanted}-${i}`;
-      next.schemas[name] = s.schema;
-      endpoint.body.schema = name;
+      endpoint.body.schema = placeSchema(next.schemas, wanted, s.schema);
     }
     const at = next.endpoints.findIndex(
       (e) => e.path === s.replaces && e.methods.some((m) => endpoint.methods.includes(m)),

@@ -13,6 +13,7 @@ test("a page that is left closes its stream, and opens one again when it comes b
       constructor() {
         open++;
       }
+      addEventListener() {}
       close() {
         open--;
       }

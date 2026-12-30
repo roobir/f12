@@ -20,6 +20,7 @@ const enterprise: readonly Section[] = [
   {
     label: "Protection",
     pages: [
+      ["/protection", "Overview"],
       ["/attacks", "Attacks"],
       ["/waf", "Filter profiles"],
       ["/apps", "Apps"],
@@ -40,6 +41,7 @@ const enterprise: readonly Section[] = [
     label: "Operations",
     pages: [
       ["/hosts", "Hosts"],
+      ["/container", "Container"],
       ["/events", "Event log"],
       ["/history", "Versions"],
       ["/audit", "Audit log"],
@@ -63,6 +65,7 @@ const quick: readonly Section[] = [
   {
     label: "Protection",
     pages: [
+      ["/protection", "Overview"],
       ["/attacks", "Attacks"],
       ["/patches", "Virtual patches"],
       ["/apps", "Apps"],
@@ -74,6 +77,7 @@ const quick: readonly Section[] = [
     label: "System",
     pages: [
       ["/system", "System"],
+      ["/container", "Container"],
       ["/appearance", "Appearance"],
       ["/about", "About"],
     ],

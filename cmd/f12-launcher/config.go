@@ -13,7 +13,6 @@ import (
 
 	"golang.org/x/sync/errgroup"
 
-	"github.com/roobir/f12/internal/app"
 	"github.com/roobir/f12/internal/engine"
 	"github.com/roobir/f12/internal/launcher"
 	"github.com/roobir/f12/internal/release"
@@ -42,10 +41,10 @@ func env(name, otherwise string) string {
 
 func fromEnv() (*config, error) {
 	dataDir, runDir := env("F12_DATA", "/data"), env("F12_RUN", "/run/f12")
-	mode := env(app.ModeVar, app.ModeAIO)
-	command, known := map[string]string{app.ModeAIO: "serve", app.ModeControl: "serve", app.ModeData: "agent"}[mode]
+	mode := env(launcher.ModeVar, launcher.ModeAIO)
+	command, known := map[string]string{launcher.ModeAIO: "serve", launcher.ModeControl: "serve", launcher.ModeData: "agent"}[mode]
 	if !known {
-		return nil, fmt.Errorf("%s=%s is unknown; use %s, %s or %s", app.ModeVar, mode, app.ModeAIO, app.ModeControl, app.ModeData)
+		return nil, fmt.Errorf("%s=%s is unknown; use %s, %s or %s", launcher.ModeVar, mode, launcher.ModeAIO, launcher.ModeControl, launcher.ModeData)
 	}
 	version, err := release.ParseVersion(release.Current)
 	if err != nil {
@@ -64,7 +63,7 @@ func fromEnv() (*config, error) {
 	if err != nil || delay < 0 || delay > time.Minute {
 		return nil, errors.New("F12_STOP_DELAY must be between 0s and 60s, such as 5s")
 	}
-	return &config{withEngine: mode != app.ModeControl,
+	return &config{withEngine: mode != launcher.ModeControl,
 		launcher: launcher.Options{BinDir: bin, RunDir: runDir, Image: env("F12_BINARY", imageBinary), Args: []string{command},
 			Env:     append(os.Environ(), launcher.ImageVar+"="+release.Current, launcher.EngineVar+"="+release.Engine),
 			Install: release.Installation{Image: version, Engine: release.Engine, Platform: runtime.GOOS + "/" + runtime.GOARCH},

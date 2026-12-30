@@ -83,7 +83,8 @@ func (p Postgres) store(box *secrets.Box, term int64) (*Store, error) {
 	if err != nil {
 		return nil, errors.Join(err, settings.Close())
 	}
-	return &Store{db: &database{DB: settings, postgres: true, term: term}, events: &database{DB: events, postgres: true, term: term, events: true}, box: box}, nil
+	shared := &database{DB: events, postgres: true, term: term, events: true}
+	return &Store{db: &database{DB: settings, postgres: true, term: term}, events: shared, figures: shared, box: box}, nil
 }
 
 // OpenBeside opens the database beside the active control host, for the command line.

@@ -108,37 +108,20 @@ func (b byDomain) Sequential() time.Duration {
 	return wait
 }
 
+// patience is how long an order may take: enough for the slowest DNS service, and some time for the rest.
+func (a *Account) patience() time.Duration {
+	p, err := a.provider()
+	if err != nil {
+		return orderLimit // the order will say what is wrong
+	}
+	timeout, _ := slower(p, 0, 0)
+	return max(orderLimit, timeout+orderLimit/2)
+}
+
 func slower(p challenge.Provider, timeout, interval time.Duration) (time.Duration, time.Duration) {
 	if own, ok := p.(challenge.ProviderTimeout); ok {
 		t, i := own.Timeout()
 		return max(timeout, t), max(interval, i)
 	}
 	return timeout, interval
-}
-
-// keepSecrets fills in the secrets that the browser left empty because it never got to see them.
-func (a *Account) keepSecrets(old *Account) {
-	keepFrom(a.Provider, a.Fields, old.Provider, old.Fields)
-	for _, s := range a.Services {
-		if i := slices.IndexFunc(old.Services, func(o Service) bool { return o.ID == s.ID }); i >= 0 {
-			keepFrom(s.Provider, s.Fields, old.Services[i].Provider, old.Services[i].Fields)
-		}
-	}
-}
-
-func keepFrom(provider string, fields map[string]string, oldProvider string, old map[string]string) {
-	if provider != oldProvider || fields == nil {
-		return
-	}
-	secret := secretFields(provider)
-	for name := range old {
-		if !slices.Contains(secret, name) && fields[name] != old[name] {
-			return // such as another address, which must not get the secret of this one
-		}
-	}
-	for _, name := range secret {
-		if fields[name] == "" {
-			fields[name] = old[name]
-		}
-	}
 }
