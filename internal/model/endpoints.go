@@ -37,7 +37,7 @@ type Endpoint struct {
 
 // TrackingParameters is the expression for names that newsletters, search engines and social networks add to links. The filter
 // searches their values like all others.
-const TrackingParameters = `utm_[a-z_]{1,30}|fbclid|gclid|gclsrc|gbraid|wbraid|dclid|srsltid|_ga|_gl|msclkid|yclid|twclid|ttclid|igshid?|` +
+const TrackingParameters = `utm_[a-z_]{1,30}|fbclid|gclid|gclsrc|gbraid|wbraid|dclid|srsltid|_ga|_gl|msclkid|yclid|twclid|ttclid|igsh(?:id)?|` +
 	`li_fat_id|lipi|trk|trk[A-Z][A-Za-z]{1,20}|trackingId|mc_cid|mc_eid|mkt_tok|_hsenc|_hsmi`
 
 // Where a parameter is.
