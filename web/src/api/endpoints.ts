@@ -42,6 +42,8 @@ export type EndpointList = {
   about?: string;
   endpoints: Endpoint[];
   schemas?: Record<string, unknown>;
+  /** Parameters such as utm_source pass, which other sites add to links. */
+  tracking?: boolean;
 };
 
 /** An endpoint that F12 works out from traffic. */

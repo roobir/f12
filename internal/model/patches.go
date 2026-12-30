@@ -14,7 +14,7 @@ const (
 
 // Patches are the decisions about virtual patches.
 type Patches struct {
-	// New is for patches without a decision. Empty means watch.
+	// New is for all patches without a decision, on sites without a choice. Empty means watch.
 	New string `json:"new,omitempty"`
 	// Modes are the decisions, by ID. One for a patch that this F12 does not know does nothing.
 	Modes map[string]string `json:"modes,omitempty"`
@@ -34,12 +34,21 @@ func (p *Patches) Mode(id string, cautious bool) string {
 	return p.New
 }
 
-// OnSite returns what the patch does on a site with a choice of its own. A patch that is off stays off there, and a
-// cautious one only blocks where somebody chose that for the patch itself.
+// OnSite returns what the patch does on a site with a choice of its own, which counts for more than the choice for all
+// sites. Only a decision about the patch itself is stronger: one that somebody turned off stays off, and a cautious one
+// only blocks where somebody chose that.
 func (p *Patches) OnSite(choice, id string, cautious bool) string {
-	mode := p.Mode(id, cautious)
-	if choice == "" || mode == PatchOff || choice == PatchBlock && cautious {
-		return mode
+	decided := ""
+	if p != nil {
+		decided = p.Modes[id]
+	}
+	switch {
+	case choice == "" || decided == PatchOff:
+		return p.Mode(id, cautious)
+	case choice == PatchBlock && cautious && decided == "":
+		return PatchWatch
+	case choice == PatchBlock && cautious:
+		return decided
 	}
 	return choice
 }

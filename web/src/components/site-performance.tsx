@@ -1,16 +1,14 @@
 // How one site does right now, with the figures of the dashboard for this site alone.
 import { Link } from "wouter";
-import { ofSite } from "@/api/history";
-import { useLive, useLiveHistory } from "@/api/live";
+import { useLive } from "@/api/live";
 import { useAttackCounts } from "@/api/queries";
 import { cn, perSecond } from "@/lib/utils";
 import { Card } from "./layout";
 import { SiteHosts } from "./site-hosts";
-import { ResponseChart, TrafficChart } from "./traffic-chart";
+import { TrafficOverTime } from "./traffic-over-time";
 
 export function SitePerformance({ id }: { id: string }) {
   const live = useLive();
-  const points = ofSite(useLiveHistory(), id);
   const counts = useAttackCounts().data?.find((c) => c.site === id);
   const now = live?.sites?.[id];
   if (live && !now) {
@@ -43,9 +41,8 @@ export function SitePerformance({ id }: { id: string }) {
           </Figure>
         </dl>
       </Card>
-      <div className="grid grid-cols-[minmax(0,1fr)] gap-0.5 @4xl:grid-cols-2">
-        <TrafficChart points={points} />
-        <ResponseChart points={points} />
+      <div className="mt-3">
+        <TrafficOverTime site={id} />
       </div>
       {live?.hosts?.[id] && <SiteHosts shares={live.hosts[id]} />}
     </section>

@@ -12,6 +12,7 @@ import { Attacks } from "./pages/attacks";
 import { Audit } from "./pages/audit";
 import { Certificates } from "./pages/certificates";
 import { ChoosePassword } from "./pages/choose-password";
+import { Container } from "./pages/container";
 import { CrowdSecPage } from "./pages/crowdsec";
 import { Dashboard } from "./pages/dashboard";
 import { EndpointEditor } from "./pages/endpoint-editor";
@@ -25,6 +26,7 @@ import { MonitorEditor, Monitors } from "./pages/monitors";
 import { Patches } from "./pages/patches";
 import { PoolEditor } from "./pages/pool-editor";
 import { Pools } from "./pages/pools";
+import { Protection } from "./pages/protection";
 import { RewriteEditor, Rewrites } from "./pages/rewrites";
 import { ScriptEditor, Scripts } from "./pages/scripts";
 import { Setup } from "./pages/setup";
@@ -68,6 +70,7 @@ const Interface = () => (
         <Route path="/scripts/:id">{({ id }) => <ScriptEditor key={id} id={id} />}</Route>
         <Route path="/tls" component={TLSProfiles} />
         <Route path="/tls/:id">{({ id }) => <TLSEditor key={id} id={id} />}</Route>
+        <Route path="/protection" component={Protection} />
         <Route path="/attacks" component={Attacks} />
         <Route path="/attacks/:id">{({ id }) => <Learning key={id} id={id} />}</Route>
         <Route path="/waf" component={WAFProfiles} />
@@ -86,6 +89,7 @@ const Interface = () => (
         <Route path="/history" component={History} />
         <Route path="/audit" component={Audit} />
         <Route path="/hosts" component={Hosts} />
+        <Route path="/container" component={Container} />
         <Route path="/users" component={Users} />
         <Route path="/system" component={System} />
         <Route path="/syslog" component={SyslogPage} />

@@ -70,12 +70,15 @@ func endpointRules(i int, e model.Endpoint, block bool, l *model.EndpointList, d
 		b.refuse(1, "The address has an encoded slash", `REQUEST_URI_RAW "@rx (?i)^[^?]*%(?:2f|5c)"`)
 	}
 	b.body(e.Body, l, dir)
-	b.parameters(e)
+	b.parameters(e, l.Tracking)
 	return append(b.rules, `SecMarker "`+end+`"`)
 }
 
-func (b *builder) parameters(e model.Endpoint) {
+func (b *builder) parameters(e model.Endpoint, tracking bool) {
 	names := []string{}
+	if tracking {
+		names = append(names, model.TrackingParameters)
+	}
 	for _, p := range e.Parameters {
 		switch p.In {
 		case model.InQuery:

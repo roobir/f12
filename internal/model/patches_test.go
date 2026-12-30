@@ -25,6 +25,23 @@ func TestWhatAPatchDoesOnASite(t *testing.T) {
 	if got := (*Patches)(nil).OnSite(PatchBlock, "a", false); got != PatchBlock {
 		t.Errorf("without decisions for all sites: %s", got)
 	}
+	// Off for all sites, and on where a site wants it.
+	off := &Patches{New: PatchOff, Modes: map[string]string{"never": PatchOff}}
+	for _, c := range []struct {
+		choice, id string
+		cautious   bool
+		want       string
+	}{
+		{"", "a", false, PatchOff},
+		{PatchBlock, "a", false, PatchBlock},
+		{PatchWatch, "a", false, PatchWatch},
+		{PatchBlock, "a", true, PatchWatch},
+		{PatchBlock, "never", false, PatchOff},
+	} {
+		if got := off.OnSite(c.choice, c.id, c.cautious); got != c.want {
+			t.Errorf("off for all sites, %+v: %s", c, got)
+		}
+	}
 	for _, w := range []SiteWAF{{Mode: WAFLearn, Patches: "x"}, {Mode: WAFPatches, Patches: PatchOff}} {
 		var out Problems
 		w.validate(checker{"sites", "s", "s", &out}, KindHTTP, nil, nil, nil)

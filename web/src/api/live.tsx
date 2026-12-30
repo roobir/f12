@@ -1,7 +1,7 @@
 // One stream of live figures for the whole page.
 import { useQueryClient } from "@tanstack/react-query";
 import { createContext, type ReactNode, useContext, useEffect, useState } from "react";
-import { type Point, remember } from "./history";
+import { fill, type Moment, type Point, remember } from "./history";
 import type { Sample } from "./types";
 
 const Live = createContext<Sample | null>(null);
@@ -10,7 +10,7 @@ const Past = createContext<Point[]>([]);
 /** The latest sample, or null while there is no connection. */
 export const useLive = (): Sample | null => useContext(Live);
 
-/** All sites together over the last minutes, since this page was opened. */
+/** All sites together over the last minutes. */
 export const useLiveHistory = (): Point[] => useContext(Past);
 
 const retryAfter = 3_000;
@@ -29,6 +29,10 @@ export function LiveProvider({ children }: { children: ReactNode }) {
         setSample(next);
         setPoints((known) => remember(known, next));
       };
+      source.addEventListener("past", (event) => {
+        const past: Moment[] = JSON.parse(event.data);
+        setPoints((known) => fill(known, past ?? []));
+      });
       source.onerror = () => {
         setSample(null); // old figures must not look current
         source.close();

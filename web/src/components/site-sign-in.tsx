@@ -20,7 +20,7 @@ export function SiteSignIn({ site, providers, port, change }: Props) {
   const { signIn } = site;
   const set = (part: Partial<SignIn>) => signIn && change({ signIn: { ...signIn, ...part } });
   return (
-    <Card title="Sign-in">
+    <Card id="sign-in" title="Sign-in">
       <div className="grid gap-5 sm:grid-cols-2">
         <Field
           label="Visitors sign in with"

@@ -7,7 +7,6 @@ import (
 	"crypto/tls"
 	"errors"
 	"net"
-	"net/http"
 	"os"
 	"path/filepath"
 	"strings"
@@ -46,9 +45,7 @@ func newRig(t *testing.T) *rig {
 	if err != nil {
 		t.Fatal(err)
 	}
-	server := &http.Server{Handler: fleet.Handler()}
-	go server.Serve(tls.NewListener(l, fleet.TLS()))
-	t.Cleanup(func() { server.Close(); st.Close() })
+	serve(t, tls.NewListener(l, fleet.TLS()), fleet.Handler(), st)
 	r := &rig{T: t, store: st, fleet: fleet, addr: l.Addr().String()}
 	r.invite("edge")
 	r.agent = r.start(t.TempDir())

@@ -89,10 +89,24 @@ A monitor asks every server of a pool regularly. **Try it now** on its page asks
 - When a check fails, the pool, the site and the event log say why. The reason can arrive ten seconds after the failure.
 - With several hosts, each one asks on its own. If only one cannot reach a server, F12 names it: often a firewall is in between.
 
-## Health and events
+## Health
 
 The dashboard shows processor, memory and disk, whether F12 can save, and what needs attention. **Operations > Event log** keeps
 when each problem began and ended, and news: what changed without being a problem. It keeps 5,000 of each, for 180 days. The same lines go to the container log.
+
+## Figures over time
+
+F12 measures every second while somebody looks, and every five seconds otherwise. It keeps the averages: one for each minute of the last 7 days, and one for each quarter of an hour of the last 90 days.
+The charts on the dashboard and of each site show them, and **Operations > Container** does the same for the hosts: processes, network and disk.
+They are in `history.db` in the data directory, or in PostgreSQL if F12 uses it. If the file is damaged, F12 puts it aside and begins a new one.
+Traffic does not depend on it.
+
+To keep figures longer, let Prometheus or VictoriaMetrics read `/metrics` on the administration port. An administrator turns this on under
+**Operations > Container** and gets a token once, together with the settings for Prometheus. The token opens nothing but `/metrics`. If the
+administration page has a certificate that Prometheus does not know, add it as `ca_file` under `tls_config`. Counters begin at zero when F12 starts,
+which `rate()` in Prometheus expects.
+
+## Events
 
 | Code | Meaning |
 |---|---|

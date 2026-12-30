@@ -43,6 +43,7 @@ func (a *Agent) stay(ctx context.Context) error {
 			return ctx.Err()
 		})
 	}
+	g.Go(func() error { a.meter.Run(ctx); return ctx.Err() })
 	if a.opt.Requests != nil {
 		g.Go(func() error { return a.requests(ctx, &c) })
 	}
@@ -72,7 +73,7 @@ func (a *Agent) fetch(ctx context.Context, c *atomic.Pointer[client]) error {
 
 // tell reports regularly, and at once when the proxy has judged new settings.
 func (a *Agent) tell(ctx context.Context, c *atomic.Pointer[client]) error {
-	sampler, watched, renewed := live.NewSampler(a.opt.Machine.AdminSocket), false, time.Time{}
+	sampler, renewed := live.NewSampler(a.opt.Machine.AdminSocket), time.Time{}
 	p, check := &pulse{}, []string(nil)
 	for {
 		if a.id.expired() { // cut off for weeks; from here only a new code helps
@@ -90,10 +91,11 @@ func (a *Agent) tell(ctx context.Context, c *atomic.Pointer[client]) error {
 		r.Version, r.Engine, r.Started = a.opt.Version, a.opt.Engine, a.started.Unix()
 		r.EngineUp, r.Standby, r.Shared = a.opt.Machine.Report(ctx)
 		r.Updates, r.Base = a.updatesReport(ctx), a.opt.Base.Status(ctx)
-		if watched {
-			s := sampler.Sample(ctx)
-			r.Sample = &s
-		}
+		s := sampler.Sample(ctx) // also while nobody looks: the control host keeps the last minutes
+		r.Sample = &s
+		a.meter.Connected(s.Open())
+		health := a.meter.Health()
+		r.Machine = &health
 		if len(check) > 0 {
 			r.Served = served.Look(ctx, a.opt.HTTPS, check)
 		}
@@ -105,7 +107,8 @@ func (a *Agent) tell(ctx context.Context, c *atomic.Pointer[client]) error {
 			return err // fetch logs all other problems
 		}
 		p.note(start, time.Now(), err)
-		watched, check = reply.Watched, reply.Check
+		watched := reply.Watched
+		check = reply.Check
 		if err == nil {
 			a.update(ctx, reply.Update, c.Load())
 			a.tend(ctx, reply.Base)

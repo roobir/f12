@@ -16,6 +16,7 @@ vi.stubGlobal(
 vi.stubGlobal(
   "EventSource",
   class {
+    addEventListener() {}
     close() {}
   },
 );

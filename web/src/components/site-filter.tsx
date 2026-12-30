@@ -55,7 +55,7 @@ export function SiteFilter({ site: { id, waf }, profiles, change }: Props) {
   const set = (part: Partial<SiteWAF>) => change({ waf: { ...waf, ...part } });
   const exclusions = waf.exclusions ?? [];
   return (
-    <Card title="Attack filter">
+    <Card id="filter" title="Attack filter">
       <div className="grid gap-5 sm:grid-cols-2">
         <FilterMode mode={waf.mode} onChange={(mode) => set({ mode })} />
         <Field label="Filter profile" help="How strict the filter is, and how much of an upload it reads.">

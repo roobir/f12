@@ -6,6 +6,8 @@ import (
 	"errors"
 	"fmt"
 	"net/url"
+	"slices"
+	"strings"
 
 	"github.com/go-acme/lego/v5/challenge"
 	"github.com/go-acme/lego/v5/providers/dns/cloudflare"
@@ -28,11 +30,18 @@ type Provider struct {
 	Label  string  `json:"label"`
 	Help   string  `json:"help"`
 	Fields []Field `json:"fields"`
-	make   func(f map[string]string) (challenge.Provider, error)
+	// Long names the fields with several lines.
+	Long []string `json:"long,omitempty"`
+	// optional names the fields that may stay empty, and is not used for the common ones, which check for themselves.
+	optional []string
+	make     func(f map[string]string) (challenge.Provider, error)
 }
 
-// Providers lists the supported DNS services, Cloudflare first.
-var Providers = []Provider{
+// Providers lists the supported DNS services: Cloudflare first, then by name, and last those that are not one company.
+var Providers = slices.Concat(common[:1], byLabel(common[1:3], clouds, registrars), common[3:])
+
+// common are the services that F12 has had from the start.
+var common = []Provider{
 	{ID: "cloudflare", Label: "Cloudflare", Help: "Create an API token with Zone:DNS:Edit for the zones you need.",
 		Fields: []Field{{"token", "API token", true}},
 		make: func(f map[string]string) (challenge.Provider, error) {
@@ -73,11 +82,33 @@ var Providers = []Provider{
 		}},
 }
 
+func byLabel(lists ...[]Provider) []Provider {
+	return slices.SortedFunc(slices.Values(slices.Concat(lists...)), func(a, b Provider) int {
+		return strings.Compare(strings.ToLower(a.Label), strings.ToLower(b.Label))
+	})
+}
+
+// required refuses empty fields. Some libraries would look for access elsewhere on the machine instead, and fail much later.
+func (p *Provider) required(f map[string]string) error {
+	for _, field := range p.Fields {
+		if strings.TrimSpace(f[field.Name]) == "" && !slices.Contains(p.optional, field.Name) {
+			return fmt.Errorf("%s: enter %q", p.Label, field.Label)
+		}
+	}
+	return nil
+}
+
 func makeProvider(id string, fields map[string]string) (challenge.Provider, error) {
 	for _, p := range Providers {
-		if p.ID == id {
-			return p.make(fields)
+		if p.ID != id {
+			continue
 		}
+		if !slices.ContainsFunc(common, func(c Provider) bool { return c.ID == id }) {
+			if err := p.required(fields); err != nil {
+				return nil, err
+			}
+		}
+		return p.make(fields)
 	}
 	return nil, fmt.Errorf("unknown DNS provider %q", id)
 }

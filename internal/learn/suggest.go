@@ -5,6 +5,7 @@ package learn
 import (
 	"cmp"
 	"encoding/json"
+	"regexp"
 	"slices"
 	"strings"
 
@@ -29,6 +30,9 @@ func Suggest(pages []Page, list *model.EndpointList) []Suggestion {
 	out, more := []Suggestion{}, map[int]*Suggestion{} // by number in the list, because many pages can belong to one endpoint
 	for _, p := range together(pages) {
 		e, schema := p.endpoint()
+		if list == nil || list.Tracking {
+			e.Parameters = slices.DeleteFunc(e.Parameters, forTracking)
+		}
 		i, fits := covering(list, e)
 		if i < 0 {
 			out = append(out, Suggestion{Endpoint: e, Schema: schema, Requests: p.Requests, Last: p.Last})
@@ -49,6 +53,12 @@ func Suggest(pages []Page, list *model.EndpointList) []Suggestion {
 		return cmp.Or(cmp.Compare(a.Endpoint.Path, b.Endpoint.Path), slices.Compare(a.Endpoint.Methods, b.Endpoint.Methods))
 	})
 	return out
+}
+
+var trackingName = regexp.MustCompile(`^(?:` + model.TrackingParameters + `)$`)
+
+func forTracking(p model.Parameter) bool {
+	return p.In == model.InQuery && trackingName.MatchString(p.Name)
 }
 
 func (p *Page) endpoint() (model.Endpoint, json.RawMessage) {

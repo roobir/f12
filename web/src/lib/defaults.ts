@@ -52,7 +52,7 @@ export function defaults(): Bodies {
     tls: { id: "", name: "", minVersion: "1.2", hstsSecs: 0 },
     waf: { id: "", name: "", paranoia: 1, threshold: 5, bodyKb: 128, rejectLarger: false },
     apps: { id: "", name: "", parts: [newPart()] },
-    endpoints: { id: "", name: "", endpoints: [] },
+    endpoints: { id: "", name: "", endpoints: [], tracking: true },
     scripts: { id: "", name: "", source: blank, refuse: false },
     identity: {
       id: "",

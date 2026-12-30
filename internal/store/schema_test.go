@@ -19,7 +19,7 @@ func TestSchemasMatch(t *testing.T) {
 	}
 	defer lite.Close()
 	const columns = `SELECT m.name || '.' || c.name FROM sqlite_master m, pragma_table_info(m.name) c WHERE m.type = 'table'`
-	want := slices.Concat(names(t, lite.db, columns), names(t, lite.events, columns), []string{
+	want := slices.Concat(names(t, lite.db, columns), names(t, lite.events, columns), names(t, lite.figures, columns), []string{
 		"attacks.request", "rulepacks.rowid", // see the schema
 		"lease.one", "lease.term", "lease.holder", "lease.ends_at", "fence.one", "fence.term",
 		"control_hosts.id", "control_hosts.name", "control_hosts.version", "control_hosts.seen_at",

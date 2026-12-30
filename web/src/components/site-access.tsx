@@ -12,7 +12,7 @@ type Props = { site: Site; crowdSec: boolean; change: (part: Partial<Site>) => v
 export function SiteAccess({ site, crowdSec, change }: Props) {
   const http = site.kind === "http";
   return (
-    <Card title="Access">
+    <Card id="access" title="Access">
       <div className="grid gap-5 sm:grid-cols-2">
         <Field
           label="Allowed networks"

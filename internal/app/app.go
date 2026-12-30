@@ -123,16 +123,16 @@ func (c Config) start(ctx context.Context, g *errgroup.Group, st *store.Store) e
 			return err
 		}
 	}
-	manager, own, hub := acme.NewManager(st, ctl.Refresh), authority.NewService(st, ctl.Refresh), live.New(c.samples(fleet, ctl))
+	meter := machine.New(c.DataDir)
+	manager, own, hub := acme.NewManager(st, ctl.Refresh), authority.NewService(st, ctl.Refresh), live.New(c.samples(fleet, ctl, meter))
 	if err := c.serveHosts(ctx, g, fleet, ctl, hub); err != nil {
 		return err
 	}
-	meter := machine.New(c.DataDir)
-	watcher := &watch.Service{Store: st, Control: ctl, Hosts: fleet, Live: hub, Machine: meter, CrowdSec: reputation, Syslog: siem, Local: local, Base: base.Client{Socket: c.BaseSocket}}
+	recorder, watcher := keepHistory(st, hub, fleet, meter), &watch.Service{Store: st, Control: ctl, Hosts: fleet, Live: hub, Machine: meter, CrowdSec: reputation, Syslog: siem, Local: local, Base: base.Client{Socket: c.BaseSocket}}
 	if err := watcher.Start(ctx); err != nil {
 		return err
 	}
-	server := &api.Server{Watch: watcher, Store: st, Control: ctl, ACME: manager, Own: own, HTTPS: served.Address(c.Bind, c.HTTPSPort), Live: hub, Hosts: fleet, Rules: firewall, CrowdSec: reputation, Syslog: siem,
+	server := &api.Server{Watch: watcher, Store: st, Control: ctl, ACME: manager, Own: own, HTTPS: served.Address(c.Bind, c.HTTPSPort), Live: hub, History: recorder, Hosts: fleet, Rules: firewall, CrowdSec: reputation, Syslog: siem,
 		Machine: c.machine(), Base: base.Client{Socket: c.BaseSocket}, Envoy: c.Envoy, RunDir: c.RunDir}
 	handler, err := c.handler(ctx, server, releases)
 	if err != nil {
@@ -142,7 +142,7 @@ func (c Config) start(ctx context.Context, g *errgroup.Group, st *store.Store) e
 	if err != nil {
 		return err
 	}
-	for _, run := range []func(context.Context){manager.Run, own.Run, firewall.Run, reputation.Run, kept.Run, hub.Run, meter.Run, watcher.Run, siem.Run, st.Learned.Run, c.tellNews(server)} {
+	for _, run := range []func(context.Context){manager.Run, own.Run, firewall.Run, reputation.Run, kept.Run, hub.Run, meter.Run, recorder.Run, watcher.Run, siem.Run, st.Learned.Run, c.tellNews(server)} {
 		g.Go(func() error { run(ctx); return nil })
 	}
 	serveHTTP(ctx, g, admintls.New(admin, ctl.AdminCertificate), handler)

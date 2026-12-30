@@ -51,11 +51,69 @@ test("an OpenAPI file is read first, and added only then", async () => {
   });
   await user.click(await screen.findByRole("button", { name: "Import OpenAPI" }));
   await user.upload(await screen.findByLabelText("File"), new File(["openapi: 3.1.0"], "pets.yaml"));
-  await user.click(screen.getByRole("button", { name: "Read the file" }));
+  await user.click(screen.getByRole("button", { name: "Read" }));
   expect(await screen.findByText("/pets: XML is not checked")).toBeTruthy();
   expect(sent).toEqual([{ request: "POST endpoints/import", body: { data: btoa("openapi: 3.1.0") } }]);
   await user.click(screen.getByRole("button", { name: "Add to the draft" }));
   expect(await saved(sent)).toMatchObject({ name: "Pets", endpoints: known.endpoints });
+});
+
+test("a description can be pasted, and compared with a list that is there", async () => {
+  const found = {
+    id: "",
+    name: "Shop 2",
+    endpoints: [
+      { path: "/users/{user}", methods: ["GET"], parameters: [{ name: "full", in: "query", type: "boolean" }] },
+      { path: "/orders", methods: ["GET"] },
+    ],
+  };
+  const sent = open(`/endpoints/${list.id}`, {
+    ...answers,
+    "POST endpoints/import": { body: { list: found, notes: [] } },
+  });
+  await user.click(await screen.findByRole("button", { name: "Compare with OpenAPI" }));
+  await user.type(await screen.findByLabelText("Or paste it"), "openapi: 3.1.0");
+  await user.click(screen.getByRole("button", { name: "Read" }));
+  expect(await screen.findByLabelText("New: 1")).toHaveProperty("checked", true);
+  expect(sent[0]?.body).toEqual({ data: btoa("openapi: 3.1.0") });
+  expect(screen.getByLabelText("Changed: 1")).toHaveProperty("checked", false);
+  expect(screen.getByText("adds full")).toBeTruthy();
+  await user.click(screen.getByLabelText("Not in the description: 1"));
+  await user.click(screen.getByRole("button", { name: "Take over 2 endpoints" }));
+  await user.click(screen.getByRole("button", { name: /^Save/ }));
+  const next = await saved(sent);
+  expect(next.endpoints.map((e) => e.path)).toEqual(["/users/{id}", "/orders"]);
+});
+
+test("several endpoints are changed at once, and what was removed comes back", async () => {
+  const paths = ["/b", "/a", "/c"];
+  const body = { ...list.body, endpoints: paths.map((path) => ({ path, methods: ["GET"], learning: true })) };
+  const sent = open(`/endpoints/${list.id}`, { ...answers, "GET draft": { body: [{ ...list, body, version: 1 }] } });
+  await user.selectOptions(await screen.findByLabelText("Order"), "By path");
+  const rows = () => screen.queryAllByRole("button", { expanded: false, name: /^GET/ }).map((b) => b.textContent);
+  expect(rows().map((r) => r?.slice(0, 6))).toEqual(["GET /a", "GET /b", "GET /c"]);
+  await user.click(screen.getByLabelText("Select GET /a"));
+  await user.click(screen.getByLabelText("Select GET /b"));
+  await user.click(screen.getByRole("button", { name: "Put in force" }));
+  await user.click(screen.getByRole("button", { name: "Remove" }));
+  expect(rows().length).toBe(1);
+  await user.click(screen.getByRole("button", { name: "Undo" }));
+  await user.selectOptions(screen.getByLabelText("Show"), "In force");
+  expect(rows().length).toBe(2);
+  await user.selectOptions(screen.getByLabelText("Show"), "All");
+  await user.click(screen.getByRole("button", { name: "Duplicate GET /c" }));
+  await user.clear(screen.getByLabelText("Path"));
+  await user.type(screen.getByLabelText("Path"), "/0");
+  await user.click(screen.getByRole("switch", { name: /tracking parameters/ }));
+  await user.click(screen.getByRole("button", { name: /^Save/ }));
+  const next = await saved(sent);
+  expect(next.endpoints.map((e) => [e.path, e.learning ?? false])).toEqual([
+    ["/b", false],
+    ["/a", false],
+    ["/c", true],
+    ["/0", true],
+  ]);
+  expect(next.tracking).toBeUndefined(); // new lists have it on
 });
 
 test("an endpoint is changed with its parameters, and schemas that nobody uses are dropped", async () => {

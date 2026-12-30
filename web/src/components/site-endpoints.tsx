@@ -31,7 +31,7 @@ export function SiteEndpoints({ id, waf, change }: Props) {
         : { endpointsId: undefined, endpoints: undefined },
     );
   return (
-    <Card title="Endpoints">
+    <Card id="endpoints" title="Endpoints">
       <p className="mb-4 max-w-prose text-muted">
         The attack filter looks for what is bad. A list of endpoints says what is good, and works in addition: which
         addresses the app answers to, with which parameters and content.

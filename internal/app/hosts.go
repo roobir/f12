@@ -5,10 +5,7 @@ package app
 import (
 	"context"
 	"crypto/tls"
-	"errors"
-	"fmt"
 	"log/slog"
-	"os"
 	"path/filepath"
 	"time"
 
@@ -22,6 +19,7 @@ import (
 	"github.com/roobir/f12/internal/hosts"
 	"github.com/roobir/f12/internal/launcher"
 	"github.com/roobir/f12/internal/live"
+	"github.com/roobir/f12/internal/machine"
 	"github.com/roobir/f12/internal/model"
 	"github.com/roobir/f12/internal/release"
 	"github.com/roobir/f12/internal/rulepack"
@@ -66,12 +64,14 @@ func (c Config) followStandby(ctx context.Context, fleet *hosts.Service) error {
 }
 
 // samples measures all hosts, including this one if it carries traffic.
-func (c Config) samples(fleet *hosts.Service, ctl *control.Controller) func(context.Context) live.Sample {
+func (c Config) samples(fleet *hosts.Service, ctl *control.Controller, meter *machine.Meter) func(context.Context) live.Sample {
 	local, known := live.NewSampler(engine.AdminSocket(c.RunDir)), &facts{}
 	return func(ctx context.Context) live.Sample {
 		all, missing := fleet.Samples()
 		if c.Mode != ModeControl {
-			all = append(all, local.Sample(ctx))
+			own := local.Sample(ctx)
+			meter.Connected(own.Open())
+			all = append(all, own)
 		}
 		snapshot, _ := ctl.Active()
 		known.learn(snapshot.Config)
@@ -130,20 +130,4 @@ func (c Config) settingsCopy() *agent.Copy {
 		return nil
 	}
 	return agent.NewCopy(c.DataDir, box)
-}
-
-func (c Config) joinCode() (string, error) {
-	switch {
-	case c.JoinCode != "" && c.JoinCodeFile != "":
-		return "", errors.New("set F12_JOIN_CODE or F12_JOIN_CODE_FILE, not both")
-	case c.JoinCode != "":
-		return c.JoinCode, nil
-	case c.JoinCodeFile == "":
-		return "", errors.New("this host has not joined yet: choose Add host on the control host and set F12_JOIN_CODE to the code")
-	}
-	raw, err := os.ReadFile(c.JoinCodeFile)
-	if errors.Is(err, os.ErrPermission) {
-		return "", fmt.Errorf("user ID %d cannot read the join code; change the owner or mode of the file: %w", os.Getuid(), err)
-	}
-	return string(raw), err
 }

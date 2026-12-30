@@ -1,6 +1,8 @@
 package auth
 
 import (
+	"encoding/base64"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -18,6 +20,22 @@ func TestPasswords(t *testing.T) {
 	}
 	if CheckPassword("elevenchars") == nil || CheckPassword("twelve chars") != nil {
 		t.Error("the length rule is wrong")
+	}
+}
+
+// Otherwise the time of an answer tells which names exist.
+func TestDecoyTakesTheSameWork(t *testing.T) {
+	parts, real := strings.Split(decoy, "$"), strings.Split(Hash("a good password"), "$")
+	if len(parts) != 3 || len(parts[1]) != len(real[1]) || len(parts[2]) != len(real[2]) {
+		t.Fatalf("%q does not look like a hash", decoy)
+	}
+	for _, part := range parts[1:] {
+		if _, err := base64.RawStdEncoding.DecodeString(part); err != nil {
+			t.Errorf("Verify would give up before it does the work: %v", err)
+		}
+	}
+	if Verify("a good password", decoy) {
+		t.Error("a password fits the decoy")
 	}
 }
 

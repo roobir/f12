@@ -72,6 +72,7 @@ func sameContent(t *testing.T, dir string, target Postgres) {
 		"archive":      func(s *Store) (any, error) { return s.RulepackArchive(t.Context(), "1") },
 		"rules":        func(s *Store) (any, error) { return s.RuleState(t.Context()) },
 		"attacks":      func(s *Store) (any, error) { return s.Attacks(t.Context(), AttackFilter{Limit: 10}) },
+		"figures":      func(s *Store) (any, error) { return s.AllFigures(t.Context(), 60, 0, 1000) },
 		"events":       func(s *Store) (any, error) { return s.Incidents(t.Context(), 0, 10) },
 		"standby":      func(s *Store) (any, error) { return s.Standby(t.Context()) },
 		"trials":       func(s *Store) (any, error) { return s.CountTrial(t.Context(), "2") },

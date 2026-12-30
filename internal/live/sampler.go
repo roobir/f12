@@ -13,7 +13,8 @@ import (
 )
 
 // maxGap is how far apart two readings may be. Rates over a longer time would be misleading.
-const maxGap = 5 * time.Second
+// While nobody looks, there are some seconds between them.
+const maxGap = 15 * time.Second
 
 // Sampler measures one Envoy. It is not safe for use by several goroutines.
 type Sampler struct {
@@ -66,6 +67,7 @@ func Merge(samples []Sample) Sample {
 		out.Engine = out.Engine || s.Engine
 		out.Early = out.Early || s.Early
 		out.Listed += s.Listed
+		out.Connections += s.Connections
 		out.ScriptErrors += s.ScriptErrors
 		for id, site := range s.Sites {
 			sum := out.Sites[id]

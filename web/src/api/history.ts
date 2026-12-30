@@ -1,4 +1,4 @@
-// The last minutes of live figures, kept in the browser for the chart. F12 itself does not store them.
+// The last minutes of live figures for the charts. F12 sends what it has when a page opens, and the browser goes on from there.
 import type { LiveSite, Sample } from "./types";
 
 /** All sites together, at one moment, and each of them. */
@@ -14,7 +14,10 @@ export const historyMillis = 5 * 60_000;
 const shortest = 60_000;
 const clockChange = 5_000;
 
-export function total({ at, sites }: Sample): Point {
+/** One moment of the minutes before the page was opened. */
+export type Moment = Pick<Sample, "at" | "sites">;
+
+export function total({ at, sites }: Moment): Point {
   const all = Object.values(sites ?? {});
   const requests = all.reduce((sum, s) => sum + s.perSecond, 0);
   return {
@@ -40,6 +43,14 @@ export function remember(points: Point[], sample: Sample): Point[] {
   if (behind > clockChange) return [total(sample)];
   if (behind >= 0) return points;
   return [...points.filter((p) => p.at > sample.at - historyMillis), total(sample)];
+}
+
+/** Puts what F12 remembers before and between the figures that this page has seen itself. */
+export function fill(points: Point[], past: Moment[]): Point[] {
+  const near = (at: number) => points.some((p) => Math.abs(p.at - at) < 5_000);
+  const all = [...past.filter((m) => !near(m.at)).map(total), ...points].toSorted((a, b) => a.at - b.at);
+  const end = all.at(-1)?.at ?? 0;
+  return all.filter((p) => p.at > end - historyMillis);
 }
 
 /** How much time the chart shows. It grows with what is known, so that a page just opened is not empty. */

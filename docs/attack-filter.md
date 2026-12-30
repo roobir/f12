@@ -77,8 +77,8 @@ A virtual patch stops the attack on one known vulnerability, such as a CVE in Wo
 - Each patch is **off**, **watches** or **blocks**. New ones watch: they note a match under **Attacks** and stop nobody.
   Choose **Block these** once a few days show no harmless requests.
 - A patch that blocks does so on sites whose filter is only learning, too. A site without a filter has no patches.
-- A site can choose for itself, under **Attack filter > Virtual patches** on its page: **Block**, **Watch** or **Off** instead of **Like all
-  sites**. Patches that are off for all sites stay off.
+- **On all sites** says what patches without a decision of their own do. A site can choose something else, in the list beside it or on its own
+  page. So patches can be off everywhere and block on two sites. Only a patch that you turned off by itself stays off there too.
 - F12 resolves `../` and `..;/` in an address before it looks, and the app gets the resolved address. So a few patches for such tricks have
   nothing left to find: the trick is gone, and **Attacks** does not show it.
 - Some carry a warning, because they also match requests that can be normal. Those only block if you choose it for that patch.

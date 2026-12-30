@@ -32,10 +32,12 @@ type CardProps = {
   className?: string;
   /** The content reaches the edges, as lists and tables do. */
   flush?: boolean;
+  /** Where a link on the same page leads to. */
+  id?: string;
 };
 
-export const Card = ({ title, action, children, className, flush }: CardProps) => (
-  <section className={cn("frame", flush ? "overflow-hidden" : "p-5", className)}>
+export const Card = ({ title, action, children, className, flush, id }: CardProps) => (
+  <section id={id} className={cn("frame", flush ? "overflow-hidden" : "p-5", className)}>
     {(title || action) && (
       <div className={cn("flex flex-wrap items-center justify-between gap-3", flush ? "border-b px-5 py-3.5" : "mb-4")}>
         <h2 className="text-[15px] font-semibold">{title}</h2>

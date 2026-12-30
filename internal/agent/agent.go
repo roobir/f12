@@ -12,6 +12,7 @@ import (
 	"github.com/roobir/f12/internal/access"
 	"github.com/roobir/f12/internal/base"
 	"github.com/roobir/f12/internal/blocklist"
+	"github.com/roobir/f12/internal/machine"
 	"github.com/roobir/f12/internal/standby"
 	"github.com/roobir/f12/internal/waf/attack"
 	"github.com/roobir/f12/internal/xds"
@@ -49,6 +50,7 @@ type Agent struct {
 	proxy *proxy
 
 	started  time.Time
+	meter    *machine.Meter
 	updating updating
 }
 
@@ -66,7 +68,7 @@ func New(opt Options, x *xds.Server) (*Agent, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &Agent{opt: opt, id: id, proxy: newProxy(x, opt.Node, opt.RulesDir, opt.Copy), started: time.Now()}, nil
+	return &Agent{opt: opt, id: id, proxy: newProxy(x, opt.Node, opt.RulesDir, opt.Copy), started: time.Now(), meter: machine.New(opt.DataDir)}, nil
 }
 
 // Run connects, and reconnects, until ctx ends. Problems are logged, never fatal: traffic flows

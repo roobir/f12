@@ -5,6 +5,39 @@ the versions follow [SemVer](https://semver.org).
 
 ## [Unreleased]
 
+## [0.1.7] - 2026-12-30
+
+**See what F12 does, and what it did.** Install it from **System > Check for updates**, without interrupting traffic. Update the other
+hosts too, under **System > Versions of the hosts**: their charts and figures need 0.1.7.
+
+### Added
+- **Twelve more DNS providers** for certificates: Akamai Edge DNS, Amazon Route 53, Azure DNS, Gandi, GoDaddy, Google Cloud DNS, Hetzner, Infoblox,
+  IONOS, Namecheap, OVHcloud and Porkbun. They were tested without an account at these services; please report what does not work
+- **History:** the charts of the dashboard and of each site go back an hour, a day, a week or 90 days. F12 keeps a figure for every minute of the
+  last week, and for every quarter of an hour of the last 90 days
+- **Operations > Container:** what F12 needs on each host, now and over time: processor and memory of the proxy, F12 and the launcher, network,
+  open connections, and what fills the disk
+- **Figures for Prometheus, VictoriaMetrics and Grafana** at `/metrics`, with a token that opens nothing else. It is off until you turn it on
+- **Protection > Overview:** what each layer is for, in the order in which a request passes them, which of them each site has, and what
+  would help it next. The section opens with it
+- **The way of a request:** every site shows as a picture what a request passes until it reaches a server, which servers work and which wait as
+  standby. A click on a box explains it and leads to its setting
+- **Lists of endpoints are easier to look after:** sort and filter them, select several to change or remove, duplicate one, and undo a removal.
+  **Compare with OpenAPI** shows what a newer description adds, changes and no longer has, and takes over what you select. Descriptions can be pasted
+- **One switch for tracking parameters** that other sites add to links, such as `utm_source`, `fbclid`, `gclid` and `trk`. It is on for new lists,
+  and off for those that you have
+
+### Changed
+- **Charts show the last five minutes at once.** F12 now measures all the time, and no longer only while a page is open
+- **F12 needs much less memory:** about 70 MB instead of 210 MB after installing it, and about 120 MB less with ten sites. The launcher took as
+  much as F12 itself, and a test hash at every start took 64 MB twice. **System > Check for updates** does not replace the launcher, so all of this
+  needs the new container image, or on Proxmox `f12-lxc.sh update ID`; both interrupt traffic for a moment
+- Virtual patches can be off for all sites and on for single ones. **If you had turned new patches off and chose Block or Watch on a site, that site
+  now does what you chose.** The page lists the sites with their choices
+- Orders of certificates wait longer where a DNS service needs more than ten minutes to show new records
+- `f12-lxc.sh` looks at the F12 containers of the Proxmox host first. If one has an older F12, or still has the programs that new containers do
+  not, it says so and offers to refresh it before anything else
+
 ## [0.1.6] - 2026-12-29
 
 **Say what an app answers to, and refuse everything else.** Install it from **System > Check for updates**, without interrupting traffic.

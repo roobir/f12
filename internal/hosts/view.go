@@ -110,6 +110,10 @@ func (o offer) verdict(r *link.Report) (state, problem string) {
 
 // Samples returns the latest live figures of every connected host, and whether some that carry traffic have sent none.
 func (s *Service) Samples() (samples []live.Sample, missing bool) {
+	fresh := 12 * time.Second // while nobody looks, hosts report every 5 seconds
+	if s.Watched() {
+		fresh = 5 * time.Second
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	out := []live.Sample{}
@@ -117,7 +121,7 @@ func (s *Service) Samples() (samples []live.Sample, missing bool) {
 		if !st.online() || st.report == nil {
 			continue
 		}
-		if st.report.Sample == nil || time.Since(st.at) >= 5*time.Second {
+		if st.report.Sample == nil || time.Since(st.at) >= fresh {
 			missing = missing || st.report.EngineUp
 			continue
 		}

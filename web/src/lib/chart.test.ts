@@ -1,6 +1,6 @@
 // The live figures behind the dashboard's chart, and its geometry.
 import { expect, test } from "vitest";
-import { historyMillis, ofSite, remember, total } from "@/api/history";
+import { fill, historyMillis, ofSite, remember, total } from "@/api/history";
 import type { Sample } from "@/api/types";
 import { area, line, niceTop, pieces } from "./chart";
 
@@ -68,4 +68,13 @@ test("a smooth line stays between its points", () => {
 
 test("the scale ends just above the highest value", () => {
   expect([0, 1, 1.5, 7, 10, 11, 240, 601].map(niceTop)).toEqual([1, 1, 2, 10, 10, 20, 300, 1000]);
+});
+
+test("a page that opens starts with the minutes before it", () => {
+  const moment = (at: number) => ({ at, sites: {} });
+  const seen = remember([], sample(400_000));
+  const past = [moment(10_000), moment(300_000), moment(395_000), moment(399_000)];
+  expect(fill(seen, past).map((p) => p.at)).toEqual([300_000, 395_000, 400_000]);
+  expect(fill([], past).map((p) => p.at)).toEqual([300_000, 395_000, 399_000]);
+  expect(pieces(fill([], [moment(300_000), moment(305_100), moment(310_000)]))).toHaveLength(1);
 });

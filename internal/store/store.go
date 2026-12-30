@@ -26,10 +26,14 @@ var ErrConflict = errors.New("someone else changed this; reload and try again")
 type Store struct {
 	db     *database
 	events *database // see attacks.go
-	box    *secrets.Box
-	dir    string // for copies; empty with PostgreSQL
+	// figures is the same as events with PostgreSQL; see figures.go.
+	figures *database
+	box     *secrets.Box
+	dir     string // for copies; empty with PostgreSQL
 	// Learned takes out of new events what is no attack. Set it before the first one.
 	Learned *learn.Recorder
+	// Blocked hears of requests that were blocked. Set it before the first one, too.
+	Blocked func(site string, requests int)
 }
 
 // File is the name of the SQLite database in the data directory.
@@ -52,6 +56,11 @@ func Open(ctx context.Context, dir string, box *secrets.Box) (*Store, error) {
 		return nil, errors.Join(fmt.Errorf("open firewall events: %w", err), db.Close())
 	}
 	s.events = &database{DB: events, events: true}
+	figures, err := openFigures(ctx, dir)
+	if err != nil {
+		return nil, errors.Join(fmt.Errorf("open the figures over time: %w", err), events.Close(), db.Close())
+	}
+	s.figures = &database{DB: figures, events: true}
 	return s, nil
 }
 
@@ -61,7 +70,7 @@ func (s *Store) prepare(ctx context.Context, dir string) error {
 		return err
 	}
 	if s.db.postgres { // SQLite has a file of its own for this, see openEvents
-		for _, q := range []string{listedSchema, listedIndex} {
+		for _, q := range []string{listedSchema, listedIndex, figuresSchema, figuresIndex} {
 			if _, err := s.db.ExecContext(ctx, q); err != nil {
 				return err
 			}
@@ -84,7 +93,13 @@ func (s *Store) checkKey(ctx context.Context) error {
 }
 
 // Close closes the databases.
-func (s *Store) Close() error { return errors.Join(s.db.Close(), s.events.Close()) }
+func (s *Store) Close() error {
+	err := errors.Join(s.db.Close(), s.events.Close())
+	if s.figures != s.events {
+		err = errors.Join(err, s.figures.Close())
+	}
+	return err
+}
 
 func (s *Store) tx(ctx context.Context, fn func(*txn) error) error { return inTx(ctx, s.db, fn) }
 

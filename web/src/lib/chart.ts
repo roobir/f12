@@ -1,10 +1,10 @@
 // Geometry of the traffic chart.
 import type { Point } from "@/api/history";
 
-const gap = 5_000; // milliseconds without a sample: the connection was lost, so the line must break
+const usualGap = 12_000; // milliseconds without a sample, which comes every 5 seconds or more often: the line must break
 
 /** Splits the points where samples are missing, so that no line is drawn over an outage. */
-export function pieces(points: Point[]): Point[][] {
+export function pieces(points: Point[], gap = usualGap): Point[][] {
   const out: Point[][] = [];
   let last = Number.NEGATIVE_INFINITY;
   for (const point of points) {

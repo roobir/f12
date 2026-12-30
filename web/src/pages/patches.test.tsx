@@ -66,3 +66,29 @@ test("searching narrows what a button for all of them changes", async () => {
   await waitFor(() => expect(sent.length).toBe(1));
   expect(JSON.stringify(sent[0]?.body)).toContain('"modes":{"CVE-2":"block"}');
 });
+
+test("patches that are off everywhere can be switched on for one site", async () => {
+  const [settings] = answers["GET draft"].body;
+  const site = { kind: "sites", id: "s1", version: 7, body: { id: "s1", name: "Shop", waf: { mode: "learn" } } };
+  const sent = open("/patches", {
+    ...answers,
+    "GET draft": { body: [{ ...settings, body: { ...settings?.body, patches: { new: "off" } } }, site] },
+  });
+  expect((await screen.findByLabelText<HTMLSelectElement>("On all sites")).value).toBe("off");
+  await userEvent.selectOptions(screen.getByLabelText("Virtual patches on Shop"), "block");
+  await waitFor(() => expect(sent.length).toBe(1));
+  expect(sent[0]?.body).toMatchObject([{ id: "s1", version: 7, body: { waf: { mode: "learn", patches: "block" } } }]);
+});
+
+test("decisions for single patches can be forgotten together", async () => {
+  const [settings] = answers["GET draft"].body;
+  const patches = { new: "off", modes: { "CVE-1": "watch", "CVE-2": "block" } };
+  const sent = open("/patches", {
+    ...answers,
+    "GET draft": { body: [{ ...settings, body: { ...settings?.body, patches } }] },
+  });
+  await userEvent.click(await screen.findByRole("button", { name: "Forget these decisions" }));
+  await waitFor(() => expect(sent.length).toBe(1));
+  expect(sent[0]?.body).toMatchObject([{ body: { patches: { new: "off" } } }]);
+  expect(JSON.stringify(sent[0]?.body)).not.toContain("modes");
+});

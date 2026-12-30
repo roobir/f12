@@ -1,12 +1,12 @@
 // Virtual patches: protection against known flaws until the app itself is updated.
 import { useState } from "react";
-import { Link } from "wouter";
 import { type PatchChoices, type PatchMode, usePatchCounts, usePatches } from "@/api/patches";
 import { saveDraft, useAction, useDraft, useStatus } from "@/api/queries";
-import { Failure, Field } from "@/components/form";
+import { Failure } from "@/components/form";
 import { Card, Loading, Page } from "@/components/layout";
 import { NewPatches } from "@/components/new-patches";
 import { PatchRow } from "@/components/patch-row";
+import { PatchSites } from "@/components/patch-sites";
 import { State } from "@/components/state";
 import { Button } from "@/components/ui/button";
 import { Input, Select } from "@/components/ui/controls";
@@ -18,7 +18,7 @@ import { count } from "@/lib/utils";
 const bulk: Record<PatchMode, string> = { off: "Turn these off", watch: "Watch these", block: "Block these" };
 
 const about =
-  "A virtual patch stops the requests that use one known flaw. It wins time until you update the app; it does not replace the update. Patches work on every site with an attack filter, also while the site is learning. A site can choose something else on its own page.";
+  "A virtual patch stops the requests that use one known flaw. It wins time until you update the app; it does not replace the update. Patches work on every site with an attack filter, also while the site is learning. Choose what they do on all sites, and then what is different on single ones.";
 
 export function Patches() {
   const list = usePatches();
@@ -44,7 +44,7 @@ export function Patches() {
   const shown = matching(all, choices, filter).toSorted(
     (a, b) => (counts[b.id]?.last ?? 0) - (counts[a.id]?.last ?? 0) || age(b) - age(a),
   );
-  const own = draft.sites.map((s) => s.body).filter((s) => s.waf.mode !== "" && s.waf.patches);
+  const decided = all.filter((p) => choices?.modes?.[p.id]).length;
   const inMode = (mode: PatchMode) => all.filter((p) => modeOf(p, choices) === mode).length;
   return (
     <Page title="Virtual patches" about={about}>
@@ -56,43 +56,37 @@ export function Patches() {
               {inMode("watch")} watch, {inMode("off")} are off.
             </p>
             {missing && <p className="mt-1 text-muted">This F12 runs without the filter, so they do nothing.</p>}
-            {inMode("block") === 0 && (
+            {inMode("block") === 0 && !draft.sites.some((s) => s.body.waf.patches === "block") && (
               <p className="mt-3">
                 <State state="draining">Nothing is blocked yet. Patches only report what they find.</State>
               </p>
             )}
-            {own.length > 0 && (
-              <p className="mt-3">
-                These sites have a choice of their own:{" "}
-                {own.map((s, i) => (
-                  <span key={s.id}>
-                    {i > 0 && ", "}
-                    <Link href={`/sites/${s.id}`} className="link">
-                      {s.name}
-                    </Link>
-                  </span>
-                ))}
-              </p>
+            {decided > 0 && (
+              <div className="mt-3">
+                <p>
+                  {count(decided, "patch has", "patches have")} a decision of {decided === 1 ? "its" : "their"} own in
+                  the list below. That counts for more than the choice for all sites.
+                </p>
+                {operator && (
+                  <Button className="mt-2" disabled={save.isPending} onClick={() => change({ new: choices?.new })}>
+                    Forget these decisions
+                  </Button>
+                )}
+              </div>
             )}
             <div className="mt-4">
               <NewPatches />
             </div>
           </div>
-          <Field
-            label="Patches without a decision"
-            name="newPatches"
-            help="Also those that a newer list brings. Watch only reports. After a few days without harmless requests among the finds, choose Block: that is the protection you want."
-          >
-            {(c) => (
-              <Select
-                {...c}
-                disabled={!operator || save.isPending}
-                options={patchModes}
-                value={choices?.new ?? "watch"}
-                onChange={(mode) => change({ ...choices, new: mode as PatchMode })}
-              />
-            )}
-          </Field>
+          <PatchSites
+            everywhere={choices?.new ?? "watch"}
+            sites={draft.sites}
+            disabled={!operator || save.isPending}
+            onEverywhere={(mode) => change({ ...choices, new: mode })}
+            onSite={(site, patches) =>
+              save.mutate({ save: [{ ...site, body: { ...site.body, waf: { ...site.body.waf, patches } } }] })
+            }
+          />
         </div>
       </Card>
       <Failure error={save.error} />
