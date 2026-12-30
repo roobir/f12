@@ -1,6 +1,7 @@
 package patch
 
 import (
+	"bytes"
 	"crypto/ed25519"
 	"strings"
 	"testing"
@@ -83,5 +84,22 @@ func TestSignedFile(t *testing.T) {
 	at := func(v string) release.Version { r, _ := release.ParseVersion(v); return r }
 	if o.Usable(at("0.1.5"), now) != nil || o.Usable(at("0.1.4"), now) == nil || o.Usable(at("0.1.5"), now.Add(2*time.Hour)) == nil {
 		t.Error("the version or the date does not count")
+	}
+}
+
+// Whoever gets only the file with the patches still gets the licence of the rules in it.
+func TestSignedFileBringsItsLicence(t *testing.T) {
+	_, key, err := ed25519.GenerateKey(nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw, err := Sign(BuiltIn(), Offer{}, key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, words := range []string{"CrowdSec Hub", "Copyright (c) 2025 CrowdSecurity", "Permission is hereby granted"} {
+		if !bytes.Contains(raw, []byte(words)) {
+			t.Errorf("%q is missing", words)
+		}
 	}
 }

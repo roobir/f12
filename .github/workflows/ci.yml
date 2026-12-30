@@ -262,5 +262,5 @@ jobs:
             ghcr.io/roobir/f12-${{ matrix.target }}:${{ steps.version.outputs.minor }}
           labels: |
             org.opencontainers.image.source=https://github.com/roobir/f12
-            org.opencontainers.image.licenses=MIT
+            org.opencontainers.image.licenses=MIT AND Apache-2.0 AND BSD-3-Clause AND MPL-2.0
             org.opencontainers.image.version=${{ steps.version.outputs.full }}

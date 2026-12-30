@@ -38,7 +38,7 @@ func TestNoticesWriteEachTextOnce(t *testing.T) {
 		return path
 	}
 	first, second := write("a", "The licence\r\nof all\n"), write("b", "The licence\nof all")
-	got, err := notices([]part{{"one", "1.0", "x", []string{first}}, {"two", "2.0", "y", []string{second}}})
+	got, err := notices([]part{{"one", "1.0", "x", []string{first}, ""}, {"two", "2.0", "y", []string{second}, ""}})
 	if err != nil {
 		t.Fatal(err)
 	}

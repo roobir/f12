@@ -45,7 +45,7 @@ With Docker:
 
 ```sh
 mkdir f12 && cd f12
-curl -fsSLO https://raw.githubusercontent.com/roobir/f12/v0.1.7/deploy/aio/compose.yaml
+curl -fsSLO https://raw.githubusercontent.com/roobir/f12/v0.1.8/deploy/aio/compose.yaml
 docker compose up -d
 docker compose exec f12 f12 setup-code   # the one-time code for the first sign-in
 ```
@@ -89,4 +89,11 @@ Found a vulnerability? [Report it privately](SECURITY.md).
 
 ## License
 
-[MIT](LICENSE). F12 contains Envoy, Coraza and other software with licences of their own: see [the notices](THIRD_PARTY_NOTICES.txt).
+[MIT](LICENSE). F12 contains Envoy, Coraza and other software with licences of their own: see [the notices](THIRD_PARTY_NOTICES.txt). The
+virtual patches are F12's own form of rules from the [CrowdSec Hub](https://github.com/crowdsecurity/hub), under the MIT licence.
+
+F12 is an independent project. It is not connected with, supported or endorsed by the Envoy project, the Cloud Native Computing Foundation, OWASP,
+Coraza, CrowdSec, Proxmox or any other maker of a product it names. Their names belong to them, and only say what F12 contains or works with.
+
+F12 comes without any warranty. It lowers a risk and cannot promise to stop every attack. It sends no usage data:
+[what it connects to](docs/operation.md#what-it-connects-to).

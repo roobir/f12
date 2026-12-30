@@ -18,6 +18,18 @@ Locked out? `docker compose exec f12 f12 reset-password NAME` prints a temporary
 
 To build the image yourself: `docker build -f deploy/docker/Dockerfile --target aio -t ghcr.io/roobir/f12-aio:0.1 .`
 
+## What it connects to
+
+There is no telemetry, no account and no licence check. F12 connects to these by itself:
+
+| To | Why | How to stop it |
+|---|---|---|
+| `api.github.com`, `github.com` | once a day: new versions of F12, its rules and virtual patches. It never sends anything about your installation | **System**, *Look for new versions once a day*; or your own `F12_UPDATE_SOURCE` |
+| Debian's servers, on Proxmox only | security fixes at night | automatic updates of Debian under **System** |
+| your servers | whether they work | the health check of the pool |
+
+These only if you set them up: Let's Encrypt and your DNS provider for certificates, CrowdSec, an identity provider for sign-in, and syslog. Like every server, they see the public address of your line.
+
 ## Certificates
 
 F12 orders and renews certificates from Let's Encrypt by itself, as soon as it can create records at your DNS provider.

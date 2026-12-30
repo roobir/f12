@@ -17,19 +17,26 @@ import (
 
 const (
 	noticesFile = "THIRD_PARTY_NOTICES.txt"
+	envoyFile   = "cmd/f12-release/envoy-notices.txt" // from scripts/envoy-notices.mjs
 	noticesHead = `F12 contains the software below. Each part keeps its own licence. The first list names the parts;
 after it follow the licence texts, each with the parts it belongs to.
+Parts under the Mozilla Public License 2.0 are used unchanged. Their source is at the address beside the name, and
+https://proxy.golang.org has the exact files: https://proxy.golang.org/NAME/@v/VERSION.zip
+The images also hold unchanged packages of Debian, as the distroless project puts them together. Their licences are in the image under
+/usr/share/doc, their sources at https://snapshot.debian.org.
+F12 adds rules of its own beside the OWASP Core Rule Set, and does not change the files of the set.
 Written by: go run ./cmd/f12-release notices
 `
 	ruler = "================================================================================"
 )
 
-var licenceName = regexp.MustCompile(`(?i)^(licen[cs]e|copying|notice)`)
+var licenceName = regexp.MustCompile(`(?i)^(licen[cs]e|copying|copyright|notice|patents)`)
 
 // A part is something F12 ships that somebody else made.
 type part struct {
 	name, version, source string
 	files                 []string // its licence texts
+	licence               string   // as its own description says; empty: read it from the texts
 }
 
 func (p part) String() string { return strings.TrimSpace(p.name + " " + p.version) }
@@ -56,10 +63,10 @@ func parts(ctx context.Context, root string) ([]part, error) {
 	}
 	envoy, _, _ := strings.Cut(strings.TrimPrefix(read("ENGINE"), "envoy-"), "-coraza-")
 	all := slices.Concat([]part{
-		{"Envoy", envoy, "https://github.com/envoyproxy/envoy", apache},
-		{"JetBrains Mono", "", "https://github.com/JetBrains/JetBrainsMono", []string{filepath.Join(root, "docs/design/fonts/LICENSE-JetBrainsMono")}},
-		{"CrowdSec Hub", "", "https://github.com/crowdsecurity/hub", []string{filepath.Join(root, "internal/patch/LICENSE-CrowdSec-Hub")}}, // virtual patches come from it
-		{"Go standard library", strings.TrimPrefix(runtime.Version(), "go"), "https://go.dev", []string{filepath.Join(goRoot(ctx), "LICENSE")}},
+		{"Envoy", envoy, "https://github.com/envoyproxy/envoy", append(slices.Clone(apache), filepath.Join(root, envoyFile)), "Apache-2.0"},
+		{"JetBrains Mono", "", "https://github.com/JetBrains/JetBrainsMono", []string{filepath.Join(root, "docs/design/fonts/LICENSE-JetBrainsMono")}, "OFL-1.1"},
+		{"CrowdSec Hub", "", "https://github.com/crowdsecurity/hub", []string{filepath.Join(root, "internal/patch/LICENSE-CrowdSec-Hub")}, "MIT"}, // virtual patches come from it
+		{"Go standard library", strings.TrimPrefix(runtime.Version(), "go"), "https://go.dev", []string{filepath.Join(goRoot(ctx), "LICENSE")}, ""},
 	}, modules, packages)
 	return all, nil
 }
@@ -87,7 +94,7 @@ func goParts(ctx context.Context, root string) ([]part, error) {
 	for _, line := range slices.Compact(lines) {
 		if name, rest, ok := strings.Cut(line, " "); ok {
 			version, dir, _ := strings.Cut(rest, " ")
-			found = append(found, part{name, version, "https://pkg.go.dev/" + name + "@" + version, licences(dir)})
+			found = append(found, part{name, version, "https://pkg.go.dev/" + name + "@" + version, licences(dir), ""})
 		}
 	}
 	return found, nil
@@ -102,6 +109,7 @@ func webParts(root string) ([]part, error) {
 	var lock struct {
 		Packages map[string]struct {
 			Version       string
+			License       string
 			Dev, Optional bool
 		}
 	}
@@ -115,7 +123,7 @@ func webParts(root string) ([]part, error) {
 		}
 		name := path[strings.LastIndex(path, "node_modules/")+len("node_modules/"):]
 		found = append(found, part{name, entry.Version, "https://www.npmjs.com/package/" + name + "/v/" + entry.Version,
-			licences(filepath.Join(root, "web", path))})
+			licences(filepath.Join(root, "web", path)), entry.License})
 	}
 	slices.SortFunc(found, func(a, b part) int { return strings.Compare(a.String(), b.String()) })
 	return found, nil
