@@ -2,7 +2,7 @@
 import type { Site } from "@/api/model";
 import type { Draft } from "@/api/queries";
 import type { Sample } from "@/api/types";
-import { algorithms, persistence } from "@/pages/pool-options";
+import { algorithms, persistence, persistenceChoice } from "@/pages/pool-options";
 import { type MemberState, pathOf, stateNames } from "./site-view";
 
 export type Stop = {
@@ -22,7 +22,7 @@ export function poolStop(site: Site, draft: Draft): Stop {
   const groups = new Set(pool.members.map((m) => m.group)).size;
   const method = algorithms.find(([id]) => id === pool.algorithm)?.[1] ?? pool.algorithm;
   const about = pool.members.length === 1 ? "One server" : groups > 1 ? "Active and standby" : method;
-  const stays = persistence.find(([kind]) => kind === pool.persistence.kind)?.[1];
+  const stays = persistence.find(([kind]) => kind === persistenceChoice(pool.persistence))?.[1];
   const balanced = pool.members.length > 1 ? `Chooses a server: ${method.toLowerCase()}. ` : "";
   const waits = groups > 1 ? "Standby servers take over when too few active ones work. " : "";
   const sticks = pool.persistence.kind

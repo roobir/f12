@@ -71,6 +71,7 @@ func (p Pool) validate(k checker) {
 	}
 	k.check(len(p.Members) == 0 || primary > 0, "members", "group 0 needs at least one member")
 	k.check(p.MinActive >= 0 && p.MinActive <= primary, "minActive", "minimum active members cannot exceed the %d in group 0", primary)
+	k.check(!p.Persistence.Encrypted || p.Persistence.Kind == "cookie", "persistence", "only a cookie can be encrypted")
 	switch p.Persistence.Kind {
 	case "":
 	case "cookie":

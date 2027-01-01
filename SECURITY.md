@@ -23,4 +23,6 @@ Until then, switch *Look for new versions* off or set `F12_DISABLE_SELF_UPDATE=t
 ## What does not
 
 - Whoever can read `/data` and the encryption key can read every secret. Use `F12_ENCRYPTION_KEY_FILE` to keep them apart
+- An ordinary persistence cookie shows visitors the internal address and port of their server, and lets them choose another one of the same pool.
+  It opens no other server and passes no check. Choose *Encrypted cookie* for the pool to prevent both
 - The administration port has no protection against the open internet beyond login throttling

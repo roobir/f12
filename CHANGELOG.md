@@ -5,6 +5,24 @@ the versions follow [SemVer](https://semver.org).
 
 ## [Unreleased]
 
+## [0.1.9] - 2027-01-01
+
+**Security fixes: single requests could hold up the proxy.** Install it soon from **System > Check for updates**, without interrupting
+traffic, above all if a site has sign-in or shows the app another hostname. It also brings encrypted cookies for visitors who stay on one server.
+
+### Security
+- One request with a very long cookie header could hold up a part of the proxy for seconds, on sites with sign-in. On open paths of such a
+  site it needed no sign-in
+- The same was possible with a long `Origin` or `Referer` header, on sites that show the app another hostname and change these headers
+- The ready-made script *Tell the app who visits* had this fault as well, behind a proxy that you trust. **Scripts that you made from it keep the
+  fault:** create them again from the template
+- The images were scanned again. What is left is in Debian's C library. Debian rates it as minor and has no fix yet
+
+### Added
+- **Encrypted cookie** as a way to keep a visitor on one server, beside the ordinary cookie. The ordinary one holds the address and port of the
+  server, which everybody can read and change to another server of the pool. The encrypted one hides the address, and a changed cookie does not
+  count. Choose it under **Persistence** of a pool. Pools that use a cookie now keep the ordinary one. After a change, visitors can get another server once
+
 ## [0.1.8] - 2026-12-30
 
 **The licences of everything in F12, complete.** Nothing changes for your sites. Install it from **System > Check for updates**, without

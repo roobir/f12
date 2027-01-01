@@ -47,7 +47,13 @@ func TestValidate(t *testing.T) {
 	if err := valid().Validate(); err != nil {
 		t.Fatalf("a normal configuration: %v", err)
 	}
+	sealed := valid()
+	sealed.Pools[0].Persistence = Persistence{Kind: "cookie", CookieName: "stay", Encrypted: true}
+	if err := sealed.Validate(); err != nil {
+		t.Fatalf("an encrypted cookie: %v", err)
+	}
 	for field, breakIt := range map[string]func(*Config){
+		"persistence":    func(c *Config) { c.Pools[0].Persistence = Persistence{Encrypted: true} },
 		"poolId":         func(c *Config) { c.Sites[0].PoolID = "gone" },
 		"hostnames":      func(c *Config) { c.Sites = append(c.Sites, c.Sites[0]) },
 		"kind":           func(c *Config) { c.Sites[0].Kind = "ftp" },

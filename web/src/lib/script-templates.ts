@@ -111,9 +111,10 @@ end
     source: `-- Some apps only look at X-Real-IP. F12 puts the visitor's address in X-Forwarded-For.
 function envoy_on_request(h)
   local headers = h:headers()
-  local visitor = (headers:get("x-forwarded-for") or ""):match("([^,%s]+)%s*$")
+  local list = headers:get("x-forwarded-for") or ""
+  local visitor = list:match("^.*,%s*(.*)") or list -- what comes after the last comma
   headers:remove("x-real-ip")
-  if visitor then
+  if visitor ~= "" then
     headers:add("x-real-ip", visitor)
   end
 end
