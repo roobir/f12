@@ -18,6 +18,8 @@ export const setAdminSignIn = (settings: {
   providerId: string;
   address: string;
   roles: AdminRoles;
+  /** What the form showed, so that a change by somebody else in between does not pass unseen. */
+  seen: { issuer: string; clientId: string; groupsClaim: string; caPem: string };
 }): Promise<unknown> => call("PUT", "admin-sign-in", settings);
 export const dropAdminSignIn = (): Promise<unknown> => call("DELETE", "admin-sign-in");
 

@@ -90,16 +90,7 @@ func (s *Service) report(w http.ResponseWriter, r *http.Request, h *store.Host) 
 		http.Error(w, "unreadable report", http.StatusBadRequest)
 		return
 	}
-	in.Version, in.Engine, in.Problem = clip(in.Version, 64), clip(in.Engine, 64), clip(in.Problem, maxText)
-	if u := in.Updates; u != nil {
-		u.Platform, u.Tried, u.Problem, u.Undone = clip(u.Platform, 64), clip(u.Tried, 64), clip(u.Problem, maxText), clip(u.Undone, maxText)
-	}
-	if in.Base != nil {
-		in.Base.Clean()
-	}
-	if in.Shared != nil {
-		in.Shared.Address = clip(in.Shared.Address, 64)
-	}
+	clean(&in, s.sites(r))
 	s.mu.Lock()
 	st := s.touch(h, r)
 	st.report, st.at = &in, st.contact

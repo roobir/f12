@@ -25,17 +25,19 @@ import (
 	"github.com/roobir/f12/internal/rulepack"
 	"github.com/roobir/f12/internal/served"
 	"github.com/roobir/f12/internal/standby"
+	"github.com/roobir/f12/internal/store"
 	"github.com/roobir/f12/internal/xds"
 )
 
 // serveHosts opens the port for other hosts.
-func (c Config) serveHosts(ctx context.Context, g *errgroup.Group, fleet *hosts.Service, ctl *control.Controller, hub *live.Hub) error {
+func (c Config) serveHosts(ctx context.Context, g *errgroup.Group, fleet *hosts.Service, ctl *control.Controller, hub *live.Hub, st *store.Store) error {
 	fleet.Watched, fleet.BinDir = hub.Watched, c.binDir()
 	fleet.Joined = func(ctx context.Context) {
 		if err := ctl.Refresh(ctx); err != nil { // the host may be the first of its group
 			slog.Error("prepare settings for a new host", "err", err)
 		}
 	}
+	fleet.Sites = knownSites(ctl, st)
 	l, err := c.listen(ctx, c.HostsPort)
 	if err != nil {
 		return err
@@ -75,6 +77,7 @@ func (c Config) samples(fleet *hosts.Service, ctl *control.Controller, meter *ma
 		}
 		snapshot, _ := ctl.Active()
 		known.learn(snapshot.Config)
+		known.keep(all)
 		known.recovery.Forgive(all, known.sites)
 		out := live.Merge(all)
 		out.Early = out.Early || missing

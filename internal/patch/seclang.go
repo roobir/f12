@@ -18,17 +18,10 @@ const watched = "tag:'deny'"
 // Directives returns the rules of a patch. They stand on their own: they add no points and need no other rules.
 func (p Patch) Directives(block bool) string {
 	out := []string{}
-	for i, r := range p.Rules {
+	for i, r := range slices.Concat(p.Rules, p.hidden()) {
 		out = append(out, p.rule(p.First()+i, r, block))
 	}
 	return strings.Join(out, "\n")
-}
-
-// NeedsRawBody reports whether a patch looks at the body as it was sent, which the engine only keeps when asked.
-func (p Patch) NeedsRawBody() bool {
-	return slices.ContainsFunc(p.Rules, func(r Rule) bool {
-		return slices.ContainsFunc(r, func(c Condition) bool { return slices.Contains(c.On, "REQUEST_BODY") })
-	})
 }
 
 func (p Patch) rule(id int, r Rule, block bool) string {
@@ -63,7 +56,7 @@ func (p Patch) rule(id int, r Rule, block bool) string {
 func (c Condition) needsBody() bool {
 	return slices.ContainsFunc(c.On, func(on string) bool {
 		name, _, _ := strings.Cut(on, ":")
-		return variables[name]
+		return variables[name] || name == "TX"
 	})
 }
 

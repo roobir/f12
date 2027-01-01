@@ -132,7 +132,14 @@ func TestAccountNames(t *testing.T) {
 }
 
 func TestAdminSignInSettings(t *testing.T) {
-	r, _ := withProvider(t)
+	r, p := withProvider(t)
+	m := p.Model()
+	seen, _ := json.Marshal(map[string]string{"issuer": m.Issuer, "clientId": m.ClientID, "groupsClaim": m.Groups, "caPem": m.CAPEM})
+	body := `{"providerId":"p","address":"https://f12.test","roles":{"admin":["bosses"]},"seen":` + string(seen) + `}`
+	r.expect(204, "PUT", "/api/v1/admin-sign-in", body)
+	if code, out, _ := r.call(r.client, "PUT", "/api/v1/admin-sign-in", strings.Replace(body, `"clientId":"`+m.ClientID, `"clientId":"another`, 1)); code != 409 || !strings.Contains(out, "look at it again") {
+		t.Errorf("a provider that changed meanwhile: %d %s", code, out)
+	}
 	for _, body := range []string{
 		`{"providerId":"none","address":"https://f12.test","roles":{"admin":["a"]}}`, `{"providerId":"p","address":"http://f12.test","roles":{"admin":["a"]}}`,
 		`{"providerId":"p","address":"https://f12.test","roles":{"admin":[]}}`, `{"providerId":"p","address":"https://f12.test","roles":{"admin":[""]}}`} {

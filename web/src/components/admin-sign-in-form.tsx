@@ -24,8 +24,11 @@ export function AdminSignInForm({ now, providers, onDone }: Props) {
   const [providerId, setProvider] = useState(now.providerId ?? providers[0]?.id ?? "");
   const [address, setAddress] = useState(now.address ?? window.location.origin);
   const [groups, setGroups] = useState<AdminRoles>(now.roles ?? {});
-  const save = useAction(() => setAdminSignIn({ providerId, address, roles: groups }));
   const provider = providers.find((p) => p.id === providerId);
+  const save = useAction(() => {
+    const { issuer = "", clientId = "", groupsClaim = "", caPem = "" } = provider ?? {};
+    return setAdminSignIn({ providerId, address, roles: groups, seen: { issuer, clientId, groupsClaim, caPem } });
+  });
   if (providers.length === 0) {
     return (
       <>
@@ -46,6 +49,14 @@ export function AdminSignInForm({ now, providers, onDone }: Props) {
           <Select {...c} options={providers.map((p) => [p.id, p.name])} value={providerId} onChange={setProvider} />
         )}
       </Field>
+      {provider && (
+        <p className="text-[13px] text-muted">
+          F12 signs in there as <code className="break-all">{provider.clientId}</code>, reads groups from{" "}
+          <code className="break-all">{provider.groupsClaim}</code> and trusts{" "}
+          {provider.caPem ? <strong>the provider's own CA</strong> : "public certificates only"}. Operators can edit
+          these, so check them too.
+        </p>
+      )}
       <Field label="Address of F12" help="As people open it in their browser.">
         {(c) => <Input {...c} mono value={address} onChange={(e) => setAddress(e.target.value)} required />}
       </Field>

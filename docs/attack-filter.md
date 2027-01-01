@@ -60,6 +60,8 @@ Know its limits:
 - WebSocket messages and answers from the app are not read.
 - Ordinary page requests take under 1 ms longer. A form or JSON of 2 KB takes about 6 to 15 ms of processor time, and
   128 KB of text about 25 ms. Level 4 takes about twice as long.
+- The time grows with the number of fields, so many large forms at once can keep the processor busy. Set a **request limit** for addresses that take
+  forms or JSON. It applies before the filter looks. Sites with only virtual patches are hardly affected. A later version makes this cheaper.
 - The log line "using OWASP CRS" names rules built into a library that F12 does not use. **Attacks** shows the real
   version.
 
@@ -81,6 +83,10 @@ A virtual patch stops the attack on one known vulnerability, such as a CVE in Wo
   page. So patches can be off everywhere and block on two sites. Only a patch that you turned off by itself stays off there too.
 - F12 resolves `../` and `..;/` in an address before it looks, and the app gets the resolved address. So a few patches for such tricks have
   nothing left to find: the trick is gone, and **Attacks** does not show it.
+- Many attacks sit in a field of a form or of JSON. At the address of such a patch, F12 also counts a damaged body and one with more than 1000
+  fields as the attack. Where the field is in JSON, this includes a packed body, and JSON with that field under another name such as
+  `text/plain`. Other addresses are not affected. What follows after the limit of the filter, 128 KB unless you changed it, passes unread here too.
+- Patches without an address of their own, such as the one for Spring4Shell, or for a whole API, such as `/api/v4/`, cannot do all of this. For those, block with the full filter.
 - Some carry a warning, because they also match requests that can be normal. Those only block if you choose it for that patch.
 - They recognise known attacks, and often only the published form of one. **Update the app all the same.**
 - New patches have their own releases, without an update of F12. The page looks for them, or takes a file without internet access.

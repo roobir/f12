@@ -6,7 +6,6 @@ import (
 	"context"
 	"crypto/tls"
 	"crypto/x509"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -22,7 +21,6 @@ import (
 const (
 	patience = 2 * time.Minute // a full list can take a while on a small computer
 	brief    = 10 * time.Second
-	maxSize  = 256 << 20
 )
 
 // Server is where the decisions come from.
@@ -39,11 +37,6 @@ type decision struct {
 	Value    string `json:"value"`
 	Origin   string `json:"origin"`
 	Scenario string `json:"scenario"`
-}
-
-type news struct {
-	New     []decision `json:"new"`
-	Deleted []decision `json:"deleted"`
 }
 
 // entry is a decision that F12 carries out.
@@ -76,11 +69,11 @@ func (s Server) pull(ctx context.Context, all bool) (*news, error) {
 		return nil, err
 	}
 	defer res.Body.Close()
-	var out news
-	if err := json.NewDecoder(io.LimitReader(res.Body, maxSize)).Decode(&out); err != nil {
+	out, err := readNews(io.LimitReader(res.Body, maxSize))
+	if err != nil {
 		return nil, fmt.Errorf("CrowdSec sent something unexpected: %w", err)
 	}
-	return &out, nil
+	return out, nil
 }
 
 func (s Server) ask(ctx context.Context, method, query string) (*http.Response, error) {

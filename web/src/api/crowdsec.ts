@@ -16,6 +16,8 @@ export type CrowdSecStatus = {
   addresses: number;
   lastNews: number;
   problem?: string;
+  /** The server has more blocks than F12 takes. */
+  full?: boolean;
   keyStored: boolean;
 };
 

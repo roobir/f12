@@ -14,10 +14,14 @@ import (
 
 func (r *rig) quick(host, path string, headers ...string) {
 	r.t.Helper()
-	begin := time.Now()
-	r.get(r.url(host, path), headers...)
-	if took := time.Since(begin); took > time.Second {
-		r.t.Errorf("%s of %d bytes took %s", headers[0], len(headers[1]), took)
+	best := time.Hour
+	for range 3 { // a busy computer makes single ones slow
+		begin := time.Now()
+		r.get(r.url(host, path), headers...)
+		best = min(best, time.Since(begin))
+	}
+	if best > 200*time.Millisecond {
+		r.t.Errorf("%s of %d bytes took %s", headers[0], len(headers[1]), best)
 	}
 }
 

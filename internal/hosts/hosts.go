@@ -27,6 +27,8 @@ type Service struct {
 	Watched func() bool
 	// Requests receives what visitors asked other hosts for; nil drops it.
 	Requests func(host string, in link.Requests)
+	// Sites returns a question: does a site exist? What hosts say about others is dropped. Nil believes everything.
+	Sites func(context.Context) func(id string) bool
 	// BinDir has the installed versions of F12, for the other hosts.
 	BinDir string
 

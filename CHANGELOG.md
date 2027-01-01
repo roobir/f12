@@ -5,6 +5,26 @@ the versions follow [SemVer](https://semver.org).
 
 ## [Unreleased]
 
+## [0.1.10] - 2027-01-01
+
+**Security fixes from a review of all of F12.** Install it soon if you use virtual patches to block, above all on sites that are learning or
+have only patches. **System > Check for updates** does it without interrupting traffic.
+
+### Security
+- A virtual patch that blocks could miss an attack in JSON that did not say it was JSON, or that started with a comment or a byte order mark.
+  This concerned sites that are learning or have only patches. Now a patch also refuses a body that it cannot check, at the address that it protects
+- Another host of yours that was taken over could fill the memory and the disk of the control host with sites and processes that do not exist.
+  They are dropped now
+- A CrowdSec server that was taken over could do the same with an endless list. F12 now takes at most 300,000 decisions, and says if there are more
+- F12 refuses a sign-in provider that names addresses without `https://`. This was already so for sites, but not for administrators
+- The form for the sign-in of administrators shows the client ID, the field with the groups and the CA of a provider, because operators can edit them
+
+### Known limits
+- The full attack filter needs more time the more fields a form or JSON has, so many large ones at once can keep the processor busy. Earlier versions
+  do this too. Set a request limit for addresses that take forms or JSON; the guide says more. Version 0.2.0 is to make this cheaper
+- The images have 11 known flaws in Debian's C library, for which Debian 13 has no fix yet. F12 was checked against each one: with its own settings,
+  none can be used through it. One of them needs the DNS option `no-aaaa` on the computer, so leave that off
+
 ## [0.1.9] - 2027-01-01
 
 **Security fixes: single requests could hold up the proxy.** Install it soon from **System > Check for updates**, without interrupting
@@ -16,7 +36,8 @@ traffic, above all if a site has sign-in or shows the app another hostname. It a
 - The same was possible with a long `Origin` or `Referer` header, on sites that show the app another hostname and change these headers
 - The ready-made script *Tell the app who visits* had this fault as well, behind a proxy that you trust. **Scripts that you made from it keep the
   fault:** create them again from the template
-- The images were scanned again. What is left is in Debian's C library. Debian rates it as minor and has no fix yet
+- The images were scanned again. What is left is in Debian's C library and has no fix in Debian 13 yet. Debian rates the older ones as minor and has
+  not rated the four of 2026
 
 ### Added
 - **Encrypted cookie** as a way to keep a visitor on one server, beside the ordinary cookie. The ordinary one holds the address and port of the

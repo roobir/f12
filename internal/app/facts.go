@@ -14,6 +14,7 @@ type facts struct {
 	checked  map[string]bool          // pools whose servers are watched in any way
 	monitors map[string]model.Monitor // by pool
 	sites    map[string]live.SiteFacts
+	pools    map[string]bool // that exist
 	recovery live.Recovery
 }
 
@@ -23,9 +24,13 @@ func (f *facts) learn(c *model.Config) {
 		return
 	}
 	f.from, f.checked, f.monitors, f.sites = c, map[string]bool{}, map[string]model.Monitor{}, map[string]live.SiteFacts{}
+	f.pools = map[string]bool{}
 	monitors, pools := map[string]model.Monitor{}, map[string]model.Pool{}
 	for _, m := range c.Monitors {
 		monitors[m.ID] = m
+	}
+	for _, p := range c.Backends() {
+		f.pools[p.ID] = true
 	}
 	for _, p := range c.Pools {
 		pools[p.ID] = p

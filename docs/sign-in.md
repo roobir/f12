@@ -7,6 +7,8 @@ For the people who manage F12, and for the visitors of your sites.
 **Users > Sign in with a provider** lets people use the account they already have. Create a client at the provider with the
 redirect address that F12 shows, `https://<F12>:8181/api/v1/session/callback`, and say which group gets which role.
 
+- Operators can edit providers, so the form shows what decides who gets in: the address of the provider, the client ID, the field with the
+  groups, and whether it has a CA of its own. Check them before you turn it on. Later edits do not count until you save this form again.
 - The groups count at every sign-in; with several, the highest role wins, and without any nobody gets in. A session ends after
   four hours.
 - One administrator with a password always remains, for the day the provider is away. Exports and other actions that ask for

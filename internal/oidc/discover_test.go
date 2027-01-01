@@ -53,9 +53,14 @@ func TestDiscoverDefaults(t *testing.T) {
 func TestDiscoverRefuses(t *testing.T) {
 	good, ca := serve(t, func(self string) string { return document(self, "") })
 	other, otherCA := serve(t, func(string) string { return document("https://other.test", "") })
+	plain, plainCA := serve(t, func(self string) string {
+		return strings.Replace(document(self, ""), "https://id.test/t", "http://id.test/t", 1)
+	})
+	exit, exitCA := serve(t, func(self string) string { return document(self, `,"end_session_endpoint":"http://id.test/o"`) })
 	page, pageCA := serve(t, func(string) string { return "<html>" })
 	for _, c := range []struct{ address, ca, want string }{
 		{"http://id.test", "", "https://"}, {good, "", "did not answer"}, {good, "nonsense", "no PEM"}, {good + "/elsewhere", ca, "404"},
+		{plain, plainCA, "without https://"}, {exit, exitCA, "without https://"},
 		{other, otherCA, "https://other.test"}, {page, pageCA, "no OpenID Connect"},
 	} {
 		if _, err := Discover(t.Context(), c.address, c.ca); err == nil || !strings.Contains(err.Error(), c.want) {

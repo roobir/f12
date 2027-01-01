@@ -43,10 +43,14 @@ type adminSignInView struct {
 	Roles      map[string][]string `json:"roles,omitempty"`
 }
 
+// seenProvider is what the form showed of a provider. A script need not send it.
+type seenProvider struct{ Issuer, ClientID, GroupsClaim, CAPEM string }
+
 func (s *Server) setAdminSignIn(r *http.Request) (string, any, error) {
 	var in struct {
 		ProviderID, Address string
 		Roles               map[string][]string
+		Seen                *seenProvider
 	}
 	if err := decode(r, &in); err != nil {
 		return "", nil, err
@@ -66,9 +70,11 @@ func (s *Server) setAdminSignIn(r *http.Request) (string, any, error) {
 	if i < 0 {
 		return "", nil, httpError{http.StatusUnprocessableEntity, "choose a sign-in provider"}
 	}
-	// An operator may have edited the provider. Its addresses are looked up again, so that the one thing
-	// an administrator has to recognise is the issuer.
+	// An operator may have edited the provider. Its addresses are looked up again, and the form shows the rest that decides who gets in.
 	p := draft.Identity[i]
+	if in.Seen != nil && *in.Seen != (seenProvider{p.Issuer, p.ClientID, p.Groups, p.CAPEM}) {
+		return "", nil, httpError{http.StatusConflict, "somebody has just changed this provider; look at it again"}
+	}
 	found, err := oidc.Discover(r.Context(), p.Issuer, p.CAPEM)
 	if err != nil {
 		return "", nil, httpError{http.StatusUnprocessableEntity, err.Error()}
