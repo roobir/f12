@@ -27,6 +27,7 @@ func (s *Server) Push(ctx context.Context, node string, out *compile.Output) err
 		return err
 	}
 	before, _ := s.cache.GetSnapshot(node)
+	refused := s.recall(node)
 	pending := []string{}
 	s.mu.Lock()
 	if s.state[node] == nil {
@@ -45,18 +46,34 @@ func (s *Server) Push(ctx context.Context, node string, out *compile.Output) err
 	}
 	s.mu.Unlock()
 	if len(pending) == 0 {
-		return nil
+		return refused // the same as before is refused again
 	}
+	s.remember(node, nil)
 	if err := s.cache.SetSnapshot(ctx, node, snap); err != nil {
 		return err
 	}
 	err = s.wait(ctx, node, pending, want)
-	if errors.Is(err, ErrRejected) && before != nil {
+	if errors.Is(err, ErrRejected) && (before == nil || refused != nil) {
+		s.remember(node, err) // there is nothing to put back; the proxy keeps what it has
+	} else if errors.Is(err, ErrRejected) {
 		if e := s.cache.SetSnapshot(context.WithoutCancel(ctx), node, before.(*cachev3.Snapshot)); e != nil {
 			return errors.Join(err, e)
 		}
 	}
 	return err
+}
+
+// remember keeps the refusal of the first resources since the start, which stay in the cache.
+func (s *Server) remember(node string, err error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.refused[node] = err
+}
+
+func (s *Server) recall(node string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.refused[node]
 }
 
 // Confirm waits for the verdict on what an earlier Push left unconfirmed.

@@ -31,10 +31,10 @@ type known struct {
 }
 
 // remember keeps the reasons where Lookup finds them.
-func (s *Service) remember() {
+func (s *Service) remember(leftOut map[netip.Prefix]bool) {
 	next := make(map[netip.Prefix]known, len(s.entries))
 	for _, e := range s.entries {
-		if e.until > next[e.network].until { // the longest block of a network counts, as in the list
+		if !leftOut[e.network] && e.until > next[e.network].until { // the longest block of a network counts, as in the list
 			next[e.network] = known{e.until, e.why}
 		}
 	}

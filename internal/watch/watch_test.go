@@ -128,6 +128,7 @@ func TestConditions(t *testing.T) {
 			[]string{"CERT_EXPIRING/critical", "CERT_EXPIRING/warning", "CERT_FAILED/warning"}},
 		"the machine": {view{sample: up, saving: errors.New("read-only"), health: machine.Health{Disk: &machine.Space{Used: 98, Total: 100}, Memory: &machine.Space{Used: 91, Total: 100}, CPU: &machine.CPU{Percent: 99}}},
 			[]string{"DATABASE_FAILED/critical", "DISK_LOW/critical", "MEMORY_HIGH/warning", "CPU_HIGH/warning"}},
+		"the DNS option": {view{sample: up, noAAAA: true}, []string{"DNS_OPTION/warning"}},
 		"systems": {view{sample: up, base: &base.Status{Packages: []base.Package{{Security: true}, {}}}, hosts: []hosts.View{{Online: true, EngineUp: true, Base: &base.Status{Packages: []base.Package{{}}}}}},
 			[]string{"SYSTEM_UPDATES/warning"}},
 		"other news": {view{sample: up, problem: "x", crowdsec: "y"}, []string{"CONFIG_PROBLEM/warning", "CROWDSEC_LOST/warning"}},

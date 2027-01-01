@@ -48,7 +48,7 @@ func (p Patch) rule(id int, r Rule, block bool) string {
 		} else if block { // the last condition, so everything before it matched
 			actions = append(actions, blockHere)
 		}
-		lines[i] = strings.Repeat("  ", min(i, 1)) + "SecRule " + c.variables() + ` "@` + c.Operator + argument(c.Value) + `" "` + strings.Join(actions, ",") + `"`
+		lines[i] = strings.Repeat("  ", min(i, 1)) + "SecRule " + c.everyWay().variables() + ` "@` + c.Operator + argument(c.Value) + `" "` + strings.Join(actions, ",") + `"`
 	}
 	return strings.Join(lines, "\n")
 }

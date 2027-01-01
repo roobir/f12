@@ -13,6 +13,7 @@ import (
 	"github.com/roobir/f12/internal/hosts"
 	"github.com/roobir/f12/internal/live"
 	"github.com/roobir/f12/internal/machine"
+	"github.com/roobir/f12/internal/resolver"
 	"github.com/roobir/f12/internal/store"
 	"github.com/roobir/f12/internal/syslog"
 )
@@ -37,6 +38,7 @@ type Service struct {
 	Base     base.Client
 
 	tracker *tracker
+	noAAAA  bool // see resolver.NoAAAA
 
 	mu     sync.Mutex
 	saving error
@@ -44,6 +46,7 @@ type Service struct {
 
 // Start reads the problems that are known. Call it before anything else.
 func (s *Service) Start(ctx context.Context) (err error) {
+	s.noAAAA = resolver.NoAAAA()
 	s.tracker, err = newTracker(ctx, s.Store)
 	return err
 }
@@ -82,7 +85,7 @@ func (s *Service) look(ctx context.Context) (view, error) {
 	s.saving = saving
 	s.mu.Unlock()
 	snapshot, problem := s.Control.Active()
-	v := view{now: time.Now(), config: snapshot.Config, problem: problem, local: s.Local, health: s.Machine.Health(), saving: saving, base: s.Base.Status(ctx)}
+	v := view{now: time.Now(), config: snapshot.Config, problem: problem, local: s.Local, health: s.Machine.Health(), saving: saving, noAAAA: s.noAAAA, base: s.Base.Status(ctx)}
 	if c := s.CrowdSec.Status(); c.Alert {
 		v.crowdsec = c.Problem
 	} else if c.Empty {

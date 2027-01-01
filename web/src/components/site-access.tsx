@@ -71,6 +71,7 @@ export function SiteAccess({ site, crowdSec, change }: Props) {
               id="plain"
               label="Allow plain HTTP"
               checked={site.allowHttp && !site.signIn}
+              disabled={!!site.signIn}
               onChange={(allowHttp) => change({ allowHttp })}
             >
               {site.signIn

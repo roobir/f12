@@ -1,5 +1,5 @@
 {
- "version": "1.0.0",
+ "version": "1.1.0",
  "patches": [
   {
    "number": 1,
@@ -1422,11 +1422,29 @@
     [
      {
       "on": [
-       "REQUEST_BODY",
-       "ARGS_GET_NAMES"
+       "ARGS_GET_NAMES",
+       "ARGS_POST_NAMES"
+      ],
+      "transform": [
+       "urlDecodeUni",
+       "lowercase"
       ],
       "operator": "contains",
-      "value": "class.module.classLoader.resources."
+      "value": "class.module.classloader."
+     }
+    ],
+    [
+     {
+      "on": [
+       "REQUEST_BODY"
+      ],
+      "transform": [
+       "urlDecodeUni",
+       "jsDecode",
+       "lowercase"
+      ],
+      "operator": "contains",
+      "value": "class.module.classloader.resources."
      }
     ]
    ]
@@ -2029,8 +2047,8 @@
       "transform": [
        "lowercase"
       ],
-      "operator": "endsWith",
-      "value": "/cgi-bin/luci/;stok=/locale"
+      "operator": "rx",
+      "value": "/cgi-bin/luci/;stok=[^/]*/locale$"
      },
      {
       "on": [
@@ -2203,13 +2221,17 @@
      },
      {
       "on": [
-       "REQUEST_BODY"
+       "REQUEST_BODY",
+       "ARGS_POST",
+       "ARGS_GET"
       ],
       "transform": [
+       "urlDecodeUni",
+       "jsDecode",
        "lowercase"
       ],
       "operator": "contains",
-      "value": "freemarker.template.utility.execute()).exec"
+      "value": "freemarker.template.utility.execute"
      }
     ]
    ]
@@ -2437,10 +2459,16 @@
      },
      {
       "on": [
-       "REQUEST_BODY"
+       "REQUEST_BODY",
+       "ARGS_POST",
+       "ARGS_GET"
+      ],
+      "transform": [
+       "urlDecodeUni",
+       "lowercase"
       ],
       "operator": "contains",
-      "value": "Page_Load"
+      "value": "page_load"
      }
     ]
    ]
@@ -2547,10 +2575,10 @@
   {
    "number": 71,
    "id": "CVE-2023-33617",
-   "product": "Atlassian Confluence",
-   "effect": "Privilege Escalation",
-   "about": "Atlassian Confluence Privesc (CVE-2023-33617)",
-   "group": "business",
+   "product": "Parks Fiberlink 210",
+   "effect": "RCE",
+   "about": "Parks Fiberlink 210 router - commands through its ping page, and its factory password (CVE-2023-33617)",
+   "group": "network",
    "source": "https://github.com/crowdsecurity/hub/blob/master/appsec-rules/crowdsecurity/vpatch-CVE-2023-33617.yaml",
    "rules": [
     [
@@ -3320,6 +3348,60 @@
      {
       "on": [
        "ARGS_POST:user[email][]"
+      ],
+      "count": true,
+      "operator": "ge",
+      "value": "2"
+     }
+    ],
+    [
+     {
+      "on": [
+       "REQUEST_FILENAME"
+      ],
+      "transform": [
+       "lowercase"
+      ],
+      "operator": "endsWith",
+      "value": "/users/password"
+     },
+     {
+      "on": [
+       "REQUEST_METHOD"
+      ],
+      "operator": "streq",
+      "value": "POST"
+     },
+     {
+      "on": [
+       "ARGS_POST:json.user.email.1"
+      ],
+      "count": true,
+      "operator": "ge",
+      "value": "1"
+     }
+    ],
+    [
+     {
+      "on": [
+       "REQUEST_FILENAME"
+      ],
+      "transform": [
+       "lowercase"
+      ],
+      "operator": "endsWith",
+      "value": "/users/password"
+     },
+     {
+      "on": [
+       "REQUEST_METHOD"
+      ],
+      "operator": "streq",
+      "value": "POST"
+     },
+     {
+      "on": [
+       "ARGS_GET:user[email][]"
       ],
       "count": true,
       "operator": "ge",
@@ -5842,6 +5924,7 @@
    "effect": "CORS Misconfiguration",
    "about": "Detects CORS misconfiguration in Langflow AI allowing any origin with credentials (CVE-2025-34291)",
    "group": "ai",
+   "caution": "Stops everybody from staying signed in to Langflow in a browser, because it cannot tell its own pages from others.",
    "source": "https://github.com/crowdsecurity/hub/blob/master/appsec-rules/crowdsecurity/vpatch-CVE-2025-34291.yaml",
    "rules": [
     [
@@ -7128,6 +7211,52 @@
       "operator": "beginsWith",
       "value": "json.api_token."
      }
+    ],
+    [
+     {
+      "on": [
+       "REQUEST_FILENAME"
+      ],
+      "transform": [
+       "urlDecodeUni",
+       "lowercase"
+      ],
+      "operator": "contains",
+      "value": "/api/"
+     },
+     {
+      "on": [
+       "ARGS_POST_NAMES"
+      ],
+      "transform": [
+       "lowercase"
+      ],
+      "operator": "beginsWith",
+      "value": "api_token["
+     }
+    ],
+    [
+     {
+      "on": [
+       "REQUEST_FILENAME"
+      ],
+      "transform": [
+       "urlDecodeUni",
+       "lowercase"
+      ],
+      "operator": "contains",
+      "value": "/api/"
+     },
+     {
+      "on": [
+       "ARGS_GET_NAMES"
+      ],
+      "transform": [
+       "lowercase"
+      ],
+      "operator": "beginsWith",
+      "value": "api_token["
+     }
     ]
    ]
   },
@@ -8367,7 +8496,7 @@
        "urlDecodeUni"
       ],
       "operator": "rx",
-      "value": "^file\\.(path|size)$"
+      "value": "^(?:json\\.)?file\\.(path|size)$"
      }
     ]
    ]

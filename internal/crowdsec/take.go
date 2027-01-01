@@ -4,6 +4,7 @@ package crowdsec
 
 import (
 	"log/slog"
+	"net/netip"
 	"time"
 	"unique"
 
@@ -50,10 +51,16 @@ func (s *Service) take(n *news, all bool, now time.Time) (changed bool) {
 	return changed
 }
 
-func (s *Service) list() blocklist.List {
+func (s *Service) list(leftOut map[netip.Prefix]bool) blocklist.List {
 	out := blocklist.List{}
 	for _, e := range s.entries {
-		out.Add(e.network, e.until)
+		if !leftOut[e.network] {
+			out.Add(e.network, e.until)
+		}
 	}
+	if len(leftOut) > 0 && s.wide == 0 {
+		slog.Warn("CrowdSec blocks ranges that are too wide; F12 leaves them out", "ranges", len(leftOut))
+	}
+	s.wide = len(leftOut)
 	return out
 }

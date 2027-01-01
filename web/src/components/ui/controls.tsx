@@ -35,18 +35,20 @@ type SwitchProps = {
   id: string;
   label: string;
   checked: boolean;
+  disabled?: boolean;
   onChange: (on: boolean) => void;
   children?: ReactNode;
 };
 
 /** A switch with its label and an explanation of what it does. */
-export const Switch = ({ id, label, checked, onChange, children }: SwitchProps) => (
+export const Switch = ({ id, label, checked, disabled, onChange, children }: SwitchProps) => (
   <div className="flex gap-3 border-t py-3 first:border-t-0">
     <RadixSwitch.Root
       id={id}
       checked={checked}
+      disabled={disabled}
       onCheckedChange={onChange}
-      className="mt-0.5 h-5 w-9 flex-none rounded-full border border-control bg-input transition-colors data-[state=checked]:border-accent data-[state=checked]:bg-accent"
+      className="mt-0.5 h-5 w-9 flex-none rounded-full border border-control bg-input transition-colors data-[state=checked]:border-accent data-[state=checked]:bg-accent disabled:cursor-not-allowed disabled:opacity-50"
     >
       <RadixSwitch.Thumb className="block size-3 translate-x-1 rounded-full bg-muted transition-transform data-[state=checked]:translate-x-[18px] data-[state=checked]:bg-on-accent" />
     </RadixSwitch.Root>

@@ -29,7 +29,7 @@ export function AllowDialog({ event, rule, site, onClose }: Props) {
       open
       onClose={onClose}
       title={`Allow this on ${site.body.name}`}
-      description="Do this only if you know that the request was harmless. All other rules keep working."
+      description="Do this only if you know that the request was harmless. All other rules keep working. It counts once you publish it."
     >
       <Form onSubmit={save} error={saving.error}>
         <Field label="Where">

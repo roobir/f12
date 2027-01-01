@@ -38,6 +38,10 @@ func (v view) machine(add func(Condition)) {
 	if v.saving != nil {
 		add(Condition{Code: DatabaseFailed, Severity: Critical, Kind: "system", Name: "Database", Message: "F12 cannot save: " + v.saving.Error()})
 	}
+	if v.noAAAA {
+		add(Condition{Code: DNSOption, Severity: Warning, Kind: "system", Name: "DNS",
+			Message: "This host uses the DNS option no-aaaa, with which a DNS answer can reach a flaw in Debian's C library. Remove it from /etc/resolv.conf."})
+	}
 	fill := func(code, name, what string, percent float64, rounds int) {
 		if percent < nearlyFull {
 			return

@@ -154,6 +154,7 @@ which `rate()` in Prometheus expects.
 | `SCRIPT_FAILED`, `CONFIG_PROBLEM` | A script fails on some requests; the live settings have a problem |
 | `CERT_EXPIRING`, `CERT_FAILED` | A certificate ends soon, or could not be ordered |
 | `SYSTEM_UPDATES` | Debian below F12 has security fixes that wait to be installed, see [Proxmox](proxmox.md#updates-of-debian) |
+| `DNS_OPTION` | This host uses the DNS option `no-aaaa`, with which a DNS answer can reach a flaw in Debian's C library. Remove it from `/etc/resolv.conf` |
 | `DISK_LOW`, `MEMORY_HIGH`, `CPU_HIGH`, `DATABASE_FAILED` | F12 itself is in trouble |
 
 News has the severity `info`:

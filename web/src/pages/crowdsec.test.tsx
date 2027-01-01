@@ -86,3 +86,11 @@ test("whom CrowdSec keeps out, and letting one in", async () => {
     { version: 4, body: { ...settings, crowdSec: { neverBlock: ["10.0.0.0/8", "192.0.2.1/32"] } } },
   ]);
 });
+
+test("networks that are too large", async () => {
+  open("/crowdsec", {
+    "GET crowdsec": { body: { ...status, on: true, connected: true, addresses: 3, wide: 2 } },
+    "GET draft": { body: [{ kind: "settings", id: "settings", version: 4, body: settings }] },
+  });
+  await screen.findByText(/^2 networks are so large that F12 leaves them out/);
+});

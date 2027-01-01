@@ -24,6 +24,8 @@ type Status struct {
 	Problem   string `json:"problem,omitempty"`
 	// Full says that the server has more blocks than F12 takes, so some are missing.
 	Full bool `json:"full,omitempty"`
+	// Wide is how many ranges are left out because they would shut out too much of the internet.
+	Wide int `json:"wide,omitempty"`
 	// Alert says that the problem has lasted for a while.
 	Alert bool `json:"alert"`
 	// Empty says that the server answers, but has had no address to block for a day.
@@ -60,7 +62,7 @@ func (s *Service) note(err error) {
 		} else if s.empty.IsZero() {
 			s.empty = time.Now()
 		}
-		st.On, st.Connected, st.Problem, st.Addresses, st.Full = true, err == nil, "", addresses, s.full
+		st.On, st.Connected, st.Problem, st.Addresses, st.Full, st.Wide = true, err == nil, "", addresses, s.full, s.wide
 		if err != nil {
 			st.Problem = err.Error()
 		} else {
@@ -74,9 +76,9 @@ func (s *Service) turnOff() {
 	if s.off {
 		return
 	}
-	s.off, s.full, s.current, s.sorted = true, false, nil, nil
+	s.off, s.full, s.wide, s.current, s.sorted = true, false, 0, nil, nil
 	clear(s.entries)
-	s.remember()
+	s.remember(nil)
 	s.publish(blocklist.List{})
 	s.set(func(st *Status) { *st, s.empty = Status{}, time.Time{} })
 }

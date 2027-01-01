@@ -5,6 +5,38 @@ the versions follow [SemVer](https://semver.org).
 
 ## [Unreleased]
 
+## [0.1.11] - 2027-01-01
+
+**Security fixes from a second review of all of F12.** Install it soon if you use virtual patches to block, or the full filter in front of PHP apps.
+**System > Check for updates** does it without interrupting traffic.
+
+### Security
+- A virtual patch that blocks could miss the same attack in another kind of body: as JSON instead of a form or the other way round, in a body without
+  a type, packed, or as a picture, or in the address instead of a form. This concerned sites that are learning or have only patches
+- The full filter let a PHP object pass inside JSON that was sent as plain text. As JSON, it was stopped
+- Six patches know more ways to write the attack: those for Spring4Shell, Confluence (CVE-2023-22527), ShareFile, GitLab (CVE-2023-7028),
+  Laravel (CVE-2026-114509) and the router TP-Link Archer AX21. The patch for GitLab's CVE-2026-85706 also looks into JSON
+- A CrowdSec server that was taken over, or a mistake there, could close your sites to half of the internet with one entry. F12 now leaves out
+  networks larger than `/8` (`/16` for IPv6), and blocks at most a quarter of all addresses. The CrowdSec page says so
+- Another host of yours that was taken over could fill the memory of the control host with many reports at the same time. Now it has to wait
+
+### Added
+- A warning, `DNS_OPTION`, when this computer uses the DNS option `no-aaaa`. With it, a DNS answer can reach a known flaw in Debian's C library
+
+### Changed
+- The patch for Langflow's CVE-2025-34291 only watches now, unless you choose **Block** for that patch itself. It cannot tell Langflow's own pages from
+  others, so it ended the sessions of ordinary users. **If you chose Block for it, change that**
+- The patch for CVE-2023-33617 has its right name, Parks Fiberlink 210. It said Confluence
+- The published images are scanned for known flaws every day
+- The dialog **Allow this** says that the exception counts once you publish it, and **Allow plain HTTP** cannot be switched while a site has sign-in
+
+### Fixed
+- When the proxy refused the first settings after a start of F12, publishing the same settings again looked like a success
+
+### Known limits
+- The two of 0.1.10 remain: many large forms at once keep the processor busy with the full filter, which 0.2.0 is to make cheaper, and Debian 13 has no
+  fix for its C library yet
+
 ## [0.1.10] - 2027-01-01
 
 **Security fixes from a review of all of F12.** Install it soon if you use virtual patches to block, above all on sites that are learning or

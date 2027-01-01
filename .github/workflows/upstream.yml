@@ -1,4 +1,5 @@
-# upstream: looks every day for new versions of Envoy, Coraza, the Core Rule Set and the base images. When it fails, GitHub sends a mail.
+# upstream: looks every day for new versions of Envoy, Coraza, the Core Rule Set and the base images, and for known flaws in the images
+# that people run now. When it fails, GitHub sends a mail.
 name: upstream
 on:
   schedule:
@@ -19,3 +20,18 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
       - if: always() # one that failed does not hide the other
         run: node scripts/pin-images.mjs
+
+  published:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        image: [aio, control-plane, data-plane]
+    env:
+      TRIVY_IMAGE: docker.io/aquasec/trivy:0.76.2 # the same as in ci.yml
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - run: |
+          docker run --rm -v "$PWD/.trivyignore.yaml:/ignore.yaml:ro" "$TRIVY_IMAGE" image --quiet --exit-code 1 --ignorefile /ignore.yaml \
+            --scanners vuln --severity HIGH,CRITICAL "ghcr.io/roobir/f12-${{ matrix.image }}:0.1"

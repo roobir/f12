@@ -44,6 +44,7 @@ export const canAllow = ({ id }: AttackRule): boolean =>
   (id >= 200002 && id <= 200009) ||
   id === 200014 ||
   id === 200015 ||
+  id === 200016 ||
   (id >= 200030 && id <= 200041) ||
   (id >= 910000 && id < 949000);
 

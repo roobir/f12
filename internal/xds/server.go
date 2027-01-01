@@ -29,6 +29,7 @@ type Server struct {
 	mu      sync.Mutex
 	streams map[int64]string            // stream -> node
 	state   map[string]map[string]reply // node -> type -> last reply
+	refused map[string]error            // node -> see remember
 	changed chan struct{}               // closed and replaced on every reply
 }
 
@@ -37,7 +38,7 @@ type reply struct{ acked, rejected, message string }
 // New creates an empty server.
 func New() *Server {
 	return &Server{cache: cachev3.NewSnapshotCache(true, cachev3.IDHash{}, nil),
-		streams: map[int64]string{}, state: map[string]map[string]reply{}, changed: make(chan struct{})}
+		streams: map[int64]string{}, state: map[string]map[string]reply{}, refused: map[string]error{}, changed: make(chan struct{})}
 }
 
 // Register adds the ADS service to a gRPC server.

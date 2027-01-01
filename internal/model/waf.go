@@ -61,7 +61,7 @@ var (
 // Excludable reports whether a rule may be switched off. Others only add up scores or set up the
 // rest, so switching them off would silently disable the whole filter.
 func Excludable(ruleID int) bool {
-	return ruleID >= 200002 && ruleID <= 200009 || ruleID == 200014 || ruleID == 200015 || ruleID >= 200030 && ruleID <= 200041 || ruleID >= 910000 && ruleID < 949000 || patch.IsRule(ruleID)
+	return ruleID >= 200002 && ruleID <= 200009 || ruleID >= 200014 && ruleID <= 200016 || ruleID >= 200030 && ruleID <= 200041 || ruleID >= 910000 && ruleID < 949000 || patch.IsRule(ruleID)
 }
 
 func (w SiteWAF) validate(k checker, kind string, profiles, apps, endpoints map[string]bool) {

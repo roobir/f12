@@ -131,7 +131,37 @@
   "group": "business"
  },
  "CVE-2022-22965": {
-  "group": "web"
+  "group": "web",
+  "rules": [
+   [
+    {
+     "on": [
+      "ARGS_GET_NAMES",
+      "ARGS_POST_NAMES"
+     ],
+     "transform": [
+      "urlDecodeUni",
+      "lowercase"
+     ],
+     "operator": "contains",
+     "value": "class.module.classloader."
+    }
+   ],
+   [
+    {
+     "on": [
+      "REQUEST_BODY"
+     ],
+     "transform": [
+      "urlDecodeUni",
+      "jsDecode",
+      "lowercase"
+     ],
+     "operator": "contains",
+     "value": "class.module.classloader.resources."
+    }
+   ]
+  ]
  },
  "CVE-2022-24086": {
   "group": "business"
@@ -182,7 +212,44 @@
   "group": "wordpress"
  },
  "CVE-2023-1389": {
-  "group": "network"
+  "group": "network",
+  "rules": [
+   [
+    {
+     "on": [
+      "REQUEST_FILENAME"
+     ],
+     "transform": [
+      "lowercase"
+     ],
+     "operator": "rx",
+     "value": "/cgi-bin/luci/;stok=[^/]*/locale$"
+    },
+    {
+     "on": [
+      "ARGS_GET:form"
+     ],
+     "operator": "streq",
+     "value": "country"
+    },
+    {
+     "on": [
+      "ARGS_POST:operation",
+      "ARGS_GET:operation"
+     ],
+     "operator": "streq",
+     "value": "write"
+    },
+    {
+     "on": [
+      "ARGS_POST:country",
+      "ARGS_GET:country"
+     ],
+     "operator": "rx",
+     "value": "[^a-zA-Z0-9_.-]+"
+    }
+   ]
+  ]
  },
  "CVE-2023-2009": {
   "group": "wordpress"
@@ -194,7 +261,42 @@
   "group": "business"
  },
  "CVE-2023-22527": {
-  "group": "business"
+  "group": "business",
+  "rules": [
+   [
+    {
+     "on": [
+      "REQUEST_METHOD"
+     ],
+     "operator": "streq",
+     "value": "POST"
+    },
+    {
+     "on": [
+      "REQUEST_FILENAME"
+     ],
+     "transform": [
+      "lowercase"
+     ],
+     "operator": "streq",
+     "value": "/template/aui/text-inline.vm"
+    },
+    {
+     "on": [
+      "REQUEST_BODY",
+      "ARGS_POST",
+      "ARGS_GET"
+     ],
+     "transform": [
+      "urlDecodeUni",
+      "jsDecode",
+      "lowercase"
+     ],
+     "operator": "contains",
+     "value": "freemarker.template.utility.execute"
+    }
+   ]
+  ]
  },
  "CVE-2023-23063": {
   "group": "network"
@@ -212,7 +314,48 @@
   "group": "wordpress"
  },
  "CVE-2023-24489": {
-  "group": "network"
+  "group": "network",
+  "rules": [
+   [
+    {
+     "on": [
+      "REQUEST_FILENAME"
+     ],
+     "transform": [
+      "lowercase"
+     ],
+     "operator": "endsWith",
+     "value": "/documentum/upload.aspx"
+    },
+    {
+     "on": [
+      "REQUEST_METHOD"
+     ],
+     "operator": "streq",
+     "value": "POST"
+    },
+    {
+     "on": [
+      "ARGS_GET:uploadid"
+     ],
+     "operator": "contains",
+     "value": ".."
+    },
+    {
+     "on": [
+      "REQUEST_BODY",
+      "ARGS_POST",
+      "ARGS_GET"
+     ],
+     "transform": [
+      "urlDecodeUni",
+      "lowercase"
+     ],
+     "operator": "contains",
+     "value": "page_load"
+    }
+   ]
+  ]
  },
  "CVE-2023-28121": {
   "group": "wordpress"
@@ -224,7 +367,10 @@
   "group": "wordpress"
  },
  "CVE-2023-33617": {
-  "group": "business"
+  "group": "network",
+  "product": "Parks Fiberlink 210",
+  "effect": "RCE",
+  "about": "Parks Fiberlink 210 router - commands through its ping page, and its factory password (CVE-2023-33617)"
  },
  "CVE-2023-34362": {
   "group": "business"
@@ -281,7 +427,90 @@
   "group": "wordpress"
  },
  "CVE-2023-7028": {
-  "group": "development"
+  "group": "development",
+  "rules": [
+   [
+    {
+     "on": [
+      "REQUEST_FILENAME"
+     ],
+     "transform": [
+      "lowercase"
+     ],
+     "operator": "endsWith",
+     "value": "/users/password"
+    },
+    {
+     "on": [
+      "REQUEST_METHOD"
+     ],
+     "operator": "streq",
+     "value": "POST"
+    },
+    {
+     "on": [
+      "ARGS_POST:user[email][]"
+     ],
+     "count": true,
+     "operator": "ge",
+     "value": "2"
+    }
+   ],
+   [
+    {
+     "on": [
+      "REQUEST_FILENAME"
+     ],
+     "transform": [
+      "lowercase"
+     ],
+     "operator": "endsWith",
+     "value": "/users/password"
+    },
+    {
+     "on": [
+      "REQUEST_METHOD"
+     ],
+     "operator": "streq",
+     "value": "POST"
+    },
+    {
+     "on": [
+      "ARGS_POST:json.user.email.1"
+     ],
+     "count": true,
+     "operator": "ge",
+     "value": "1"
+    }
+   ],
+   [
+    {
+     "on": [
+      "REQUEST_FILENAME"
+     ],
+     "transform": [
+      "lowercase"
+     ],
+     "operator": "endsWith",
+     "value": "/users/password"
+    },
+    {
+     "on": [
+      "REQUEST_METHOD"
+     ],
+     "operator": "streq",
+     "value": "POST"
+    },
+    {
+     "on": [
+      "ARGS_GET:user[email][]"
+     ],
+     "count": true,
+     "operator": "ge",
+     "value": "2"
+    }
+   ]
+  ]
  },
  "CVE-2024-0012": {
   "group": "network"
@@ -492,7 +721,8 @@
   "group": "ai"
  },
  "CVE-2025-34291": {
-  "group": "ai"
+  "group": "ai",
+  "caution": "Stops everybody from staying signed in to Langflow in a browser, because it cannot tell its own pages from others."
  },
  "CVE-2025-3605": {
   "group": "wordpress"
@@ -599,7 +829,78 @@
   "group": "web"
  },
  "CVE-2026-114509": {
-  "group": "web"
+  "group": "web",
+  "rules": [
+   [
+    {
+     "on": [
+      "REQUEST_FILENAME"
+     ],
+     "transform": [
+      "urlDecodeUni",
+      "lowercase"
+     ],
+     "operator": "contains",
+     "value": "/api/"
+    },
+    {
+     "on": [
+      "ARGS_POST_NAMES"
+     ],
+     "transform": [
+      "lowercase"
+     ],
+     "operator": "beginsWith",
+     "value": "json.api_token."
+    }
+   ],
+   [
+    {
+     "on": [
+      "REQUEST_FILENAME"
+     ],
+     "transform": [
+      "urlDecodeUni",
+      "lowercase"
+     ],
+     "operator": "contains",
+     "value": "/api/"
+    },
+    {
+     "on": [
+      "ARGS_POST_NAMES"
+     ],
+     "transform": [
+      "lowercase"
+     ],
+     "operator": "beginsWith",
+     "value": "api_token["
+    }
+   ],
+   [
+    {
+     "on": [
+      "REQUEST_FILENAME"
+     ],
+     "transform": [
+      "urlDecodeUni",
+      "lowercase"
+     ],
+     "operator": "contains",
+     "value": "/api/"
+    },
+    {
+     "on": [
+      "ARGS_GET_NAMES"
+     ],
+     "transform": [
+      "lowercase"
+     ],
+     "operator": "beginsWith",
+     "value": "api_token["
+    }
+   ]
+  ]
  },
  "CVE-2026-114938": {
   "group": "web",
@@ -768,7 +1069,57 @@
   "group": "ai"
  },
  "CVE-2026-85706": {
-  "group": "development"
+  "group": "development",
+  "rules": [
+   [
+    {
+     "on": [
+      "REQUEST_FILENAME"
+     ],
+     "transform": [
+      "lowercase",
+      "urlDecodeUni"
+     ],
+     "operator": "contains",
+     "value": "/api/v4/"
+    },
+    {
+     "on": [
+      "ARGS_GET_NAMES"
+     ],
+     "transform": [
+      "lowercase",
+      "urlDecodeUni"
+     ],
+     "operator": "rx",
+     "value": "^file\\.(path|size)$"
+    }
+   ],
+   [
+    {
+     "on": [
+      "REQUEST_FILENAME"
+     ],
+     "transform": [
+      "lowercase",
+      "urlDecodeUni"
+     ],
+     "operator": "contains",
+     "value": "/api/v4/"
+    },
+    {
+     "on": [
+      "ARGS_POST_NAMES"
+     ],
+     "transform": [
+      "lowercase",
+      "urlDecodeUni"
+     ],
+     "operator": "rx",
+     "value": "^(?:json\\.)?file\\.(path|size)$"
+    }
+   ]
+  ]
  },
  "CVE-2026-87902": {
   "group": "wordpress"
