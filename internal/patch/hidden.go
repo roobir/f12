@@ -23,7 +23,9 @@ SecRule INBOUND_DATA_ERROR "@eq 0" "id:190901,phase:2,t:none,pass,noauditlog,cha
 SecRule ARGUMENTS_LIMIT_REACHED "@eq 1" "id:190902,phase:2,t:none,pass,noauditlog,setvar:tx.f12_unread=1"
 SecRule REQUEST_HEADERS:Content-Encoding "!@rx ^\s*(?i:identity)?\s*$" "id:190903,phase:1,t:none,pass,noauditlog,setvar:tx.f12_opaque=1"
 SecRule REQUEST_HEADERS:Content-Type "@rx ` + Binary + `" "id:190904,phase:1,t:none,pass,noauditlog,setvar:tx.f12_opaque=1"
-SecRule REQUEST_BODY "@rx ^(?:\xff\xfe|\xfe\xff|\x00+[\[{]|[\[{]\x00)" "id:190905,phase:2,t:none,pass,noauditlog,setvar:tx.f12_opaque=1"`
+SecRule REQUEST_BODY "@rx ^(?:\xff\xfe|\xfe\xff|\x00+[\[{]|[\[{]\x00)" "id:190905,phase:2,t:none,pass,noauditlog,setvar:tx.f12_opaque=1"
+SecRule &REQUEST_HEADERS:Content-Type "@eq 0" "id:190906,phase:1,t:none,pass,noauditlog,setvar:tx.f12_unsaid=1"
+SecRule REQUEST_HEADERS:Content-Type "!@rx ^\s*(?i:application/x-www-form-urlencoded|multipart/form-data)" "id:190907,phase:1,t:none,pass,noauditlog,setvar:tx.f12_unsaid=1"`
 
 // Binary are the kinds of content that the filter does not read.
 const Binary = `(?i)^(?:image/(?:png|jpeg|gif|webp|avif|heic)|audio/|video/|application/(?:octet-stream|grpc|x-protobuf|protobuf|pdf|zip|gzip|x-gzip|x-tar|vnd\.docker\.image|vnd\.oci\.image\.layer))`
@@ -62,10 +64,13 @@ func (p Patch) hidden() []Rule {
 		exact := slices.ContainsFunc(scope, Condition.exact)
 		if exact {
 			marks := []string{unread}
-			if json {
+			if slices.ContainsFunc(body, Condition.readsFields) {
 				marks = append(marks, opaque)
 			}
 			add(append(slices.Clone(scope), Condition{On: marks, Operator: "eq", Value: "1"}))
+		}
+		if form := unsaidForm(body, exact); !json && len(form) > 0 {
+			add(slices.Concat(scope, Rule{{On: []string{unsaid}, Operator: "eq", Value: "1"}}, form))
 		}
 		if !json || keys == "" && !exact {
 			continue
@@ -96,6 +101,11 @@ func (c Condition) place() bool {
 	return slices.ContainsFunc(c.On, func(on string) bool {
 		return on == "REQUEST_FILENAME" || strings.HasPrefix(on, "REQUEST_URI") || on == "REQUEST_HEADERS_NAMES"
 	})
+}
+
+// readsFields leaves out uploads: a body that is a file as a whole has no part with a name.
+func (c Condition) readsFields() bool {
+	return slices.ContainsFunc(c.On, func(on string) bool { return strings.HasPrefix(on, "ARGS_POST") || on == "REQUEST_BODY" })
 }
 
 func (c Condition) exact() bool {

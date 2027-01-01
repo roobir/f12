@@ -66,6 +66,7 @@ type state struct {
 	// sound says that the host accepted settings before. A host with a problem of its own, such as
 	// an occupied port, refuses everything and must not stop changes for the others.
 	sound bool
+	busy  chan struct{} // has an entry for each request that the host is sending, see few
 }
 
 func (s *state) online() bool { return time.Since(s.contact) < offlineAfter }

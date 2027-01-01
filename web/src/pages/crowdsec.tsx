@@ -60,6 +60,12 @@ function Now({ status }: { status: CrowdSecStatus }) {
       {status.full && (
         <p className="mt-2">CrowdSec has more blocks than F12 takes, so some are missing. Subscribe to fewer lists.</p>
       )}
+      {!!status.wide && (
+        <p className="mt-2">
+          {status.wide === 1 ? "1 network is" : `${status.wide.toLocaleString("en")} networks are`} so large that F12
+          leaves them out. Otherwise most visitors could lose your sites.
+        </p>
+      )}
       <dl className="mt-4 grid gap-4 sm:grid-cols-2">
         <Figure label="Listed addresses and networks" value={status.addresses} />
         <Figure label="Requests from them since the proxy started" value={listed} />

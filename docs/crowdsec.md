@@ -38,6 +38,9 @@ Good to know:
   Otherwise all visitors have the address of that proxy, and nobody is blocked.
 - Only bans of addresses and networks count, up to 200,000 from at most 300,000 decisions. With more, the page says that some are
   missing. F12 cannot show a captcha and does not know countries.
+- **Very large networks are left out**, so that a mistake in CrowdSec, or somebody who took it over, cannot close your sites to everybody. F12 blocks
+  no network larger than `/8` (`/16` for IPv6), and at most a quarter of all addresses together; the largest are left out first. The page and the log
+  say so.
 - Sites of the type TCP or TLS passthrough are not covered.
 - Turning CrowdSec on or off ends long connections, such as WebSockets, after a short while. Apps connect again by
   themselves. Changing from watching to blocking does not do this.

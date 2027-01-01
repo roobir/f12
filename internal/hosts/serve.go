@@ -50,12 +50,12 @@ func (s *Service) certificate() (*tls.Certificate, error) {
 func (s *Service) Handler() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("POST "+link.JoinPath, s.join)
-	mux.Handle("POST "+link.RenewPath, s.known(s.renew))
+	mux.Handle("POST "+link.RenewPath, s.known(s.few(s.renew)))
 	mux.Handle("GET "+link.ConfigPath, s.known(s.config))
 	mux.Handle("GET "+link.BlockPath, s.known(s.blocked))
-	mux.Handle("POST "+link.ReportPath, s.known(s.report))
-	mux.Handle("POST "+link.AttackPath, s.known(s.attacks))
-	mux.Handle("POST "+link.AccessPath, s.known(s.requests))
+	mux.Handle("POST "+link.ReportPath, s.known(s.few(s.report)))
+	mux.Handle("POST "+link.AttackPath, s.known(s.few(s.attacks)))
+	mux.Handle("POST "+link.AccessPath, s.known(s.few(s.requests)))
 	mux.Handle("GET "+link.UpdatePath+"{version}/{file}", s.known(s.binary))
 	mux.Handle("GET "+link.RulesPath+"{version}", s.known(s.rules))
 	return mux

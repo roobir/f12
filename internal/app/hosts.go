@@ -22,6 +22,7 @@ import (
 	"github.com/roobir/f12/internal/machine"
 	"github.com/roobir/f12/internal/model"
 	"github.com/roobir/f12/internal/release"
+	"github.com/roobir/f12/internal/resolver"
 	"github.com/roobir/f12/internal/rulepack"
 	"github.com/roobir/f12/internal/served"
 	"github.com/roobir/f12/internal/standby"
@@ -94,6 +95,9 @@ func Agent(ctx context.Context, c Config) error {
 		return err
 	}
 	defer unlock()
+	if resolver.NoAAAA() {
+		slog.Warn("this host uses the DNS option no-aaaa, with which a DNS answer can reach a flaw in Debian's C library; remove it from /etc/resolv.conf")
+	}
 	g, ctx := errgroup.WithContext(ctx)
 	status, err := serveReady(ctx, g, c.RunDir, launcher.StatusStarting)
 	if err != nil {

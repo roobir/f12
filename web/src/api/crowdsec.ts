@@ -18,6 +18,8 @@ export type CrowdSecStatus = {
   problem?: string;
   /** The server has more blocks than F12 takes. */
   full?: boolean;
+  /** Networks that F12 leaves out, because they are too large. */
+  wide?: number;
   keyStored: boolean;
 };
 

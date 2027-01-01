@@ -36,6 +36,7 @@ const (
 	CPUHigh        = "CPU_HIGH"
 	DatabaseFailed = "DATABASE_FAILED"
 	SystemUpdates  = "SYSTEM_UPDATES"
+	DNSOption      = "DNS_OPTION"
 )
 
 const (
@@ -64,6 +65,7 @@ type view struct {
 	noAddresses      bool                // from CrowdSec, for a day
 	health           machine.Health
 	base             *base.Status // of this host
+	noAAAA           bool         // see resolver.NoAAAA
 	saving           error
 }
 

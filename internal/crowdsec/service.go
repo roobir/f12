@@ -34,6 +34,7 @@ type Service struct {
 	fullAt  time.Time // zero asks for everything next time
 	off     bool      // and everyone knows
 	full    bool      // there were more blocks than maxEntries
+	wide    int       // ranges that are left out, see leftOut
 
 	mu      sync.Mutex
 	status  Status
@@ -101,8 +102,9 @@ func (s *Service) step(ctx context.Context) {
 		s.fullAt = time.Time{}
 	}
 	if s.take(got, all, now) {
-		s.remember()
-		all := s.list()
+		leftOut := s.leftOut()
+		s.remember(leftOut)
+		all := s.list(leftOut)
 		s.sorted = all.Sorted()
 		s.publish(all)
 	}

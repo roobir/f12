@@ -34,4 +34,6 @@ SecRule REQUEST_HEADERS:Content-Type "@rx ` + textual + `" "id:200005,phase:2,t:
   SecRule REQUEST_BODY "@rx (?m)^\s*[\[{]" "t:none,chain"
     SecRule REQUEST_BODY "@rx (?i)` + afterQuote + `|` + endOfQuery + `|` + alwaysTrue + `" "t:none,t:jsDecode"
 SecRule REQUEST_HEADERS:Content-Type "@rx ` + textual + `" "id:200015,phase:2,t:none,deny,status:403,severity:2,msg:'A script in JSON that is sent as text',chain"
-  SecRule REQUEST_BODY "@detectXSS" "t:none,t:jsDecode"`
+  SecRule REQUEST_BODY "@detectXSS" "t:none,t:jsDecode"
+SecRule REQUEST_HEADERS:Content-Type "@rx ` + textual + `" "id:200016,phase:2,t:none,deny,status:403,severity:2,msg:'A PHP object in JSON that is sent as text',chain"
+  SecRule REQUEST_BODY "@rx (?i)\b[oc]:\+?\d+:\x22[^\x22]+\x22:\+?\d+:\{" "t:none,t:jsDecode"`
