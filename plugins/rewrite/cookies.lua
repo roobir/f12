@@ -7,7 +7,7 @@ function envoy_on_request(handle)
   if not value or not value:find("__Host-f12-", 1, true) then return end
   local kept = {}
   for cookie in value:gmatch("[^;]+") do
-    cookie = cookie:match("^%s*(.-)%s*$")
+    cookie = cookie:match("^%s*(.*)") -- spaces at the end stay: to look for them takes seconds in a long run of them
     if cookie:sub(1, 11) ~= "__Host-f12-" then kept[#kept + 1] = cookie end
   end
   headers:remove("cookie")

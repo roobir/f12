@@ -1,23 +1,32 @@
 // How a pool keeps a visitor on one member.
 import type { Pool } from "@/api/model";
-import { persistence, sameSite } from "@/pages/pool-options";
+import { persistence, persistenceChoice, sameSite } from "@/pages/pool-options";
 import { Field } from "./form";
 import { Input, Select } from "./ui/controls";
 
 export type PartProps = { pool: Pool; change: (part: Partial<Pool>) => void };
 
+const help: Record<string, string> = {
+  cookie: "Visitors can read the address and port of their server in it. An encrypted cookie hides them.",
+  encrypted: "Visitors cannot read the address of their server, and a changed cookie does not count.",
+};
+
 export function PoolPersistence({ pool: { persistence: p }, change }: PartProps) {
   const set = (part: Partial<Pool["persistence"]>) => change({ persistence: { ...p, ...part } });
-  const choose = (kind: string) =>
-    change({ persistence: kind === "cookie" ? { kind, cookieName: "f12_member" } : { kind } });
+  const choose = (choice: string) => {
+    if (choice !== "cookie" && choice !== "encrypted") return change({ persistence: { kind: choice } });
+    const cookie = p.kind === "cookie" ? p : { kind: "cookie", cookieName: "f12_member" };
+    change({ persistence: { ...cookie, encrypted: choice === "encrypted" } });
+  };
+  const choice = persistenceChoice(p);
   return (
     <div className="grid gap-5 sm:grid-cols-2">
       <Field
         label="Keep a visitor on one member by"
         name="persistence"
-        help="Client address and header need Ring hash or Maglev."
+        help={help[choice] ?? "Client address and header need Ring hash or Maglev."}
       >
-        {(c) => <Select {...c} options={persistence} value={p.kind} onChange={choose} />}
+        {(c) => <Select {...c} options={persistence} value={choice} onChange={choose} />}
       </Field>
       {p.kind === "header" && (
         <Field label="Header name">

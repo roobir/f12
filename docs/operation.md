@@ -78,6 +78,8 @@ end
 
 - A site runs up to five scripts, in the order you choose. They run after the request limits, the attack filter and the
   sign-in, so a script cannot let anybody in.
+- Take care with patterns on what visitors send. One like `([^,]+)%s*$` tries every way to split a long header, which takes seconds and holds up
+  other visitors. The limit on the running time does not see it. Begin patterns with `^`, and do not let two parts match the same characters
 - A script cannot open files, start programs or call other systems. It is stopped when it runs for too long. It is
   still a program in the path of every request: only operators can write one, and they should know what it does.
 - If a script fails, the request goes on without it, unless **Refuse the request if the script fails** is on. The event log
@@ -89,6 +91,28 @@ end
 A rewrite shows the app another hostname than the visitor used, and changes redirects and cookies back. A rewrite with a wildcard, such as
 `*.example.com` to `*.internal.example`, does that for every name below it. So if the app sends visitors to another app below
 `internal.example`, that redirect is changed as well, and F12 needs a site for its new name.
+
+## Visitors who stay on one server
+
+Some apps keep a session in the memory of one server. **Persistence** of a pool then sends each visitor back to the same one.
+
+| Choice | What to know |
+|---|---|
+| Cookie | Holds the address and port of the server, readable for everybody. Visitors can change it to another server of the same pool, also a standby or draining one, but to no other |
+| Encrypted cookie | Hides the address. A cookie that was changed or made up does not count. A copied cookie still works, as it only chooses a server and signs nobody in |
+| Client address, request header | Need no cookie, but Ring hash or Maglev. Visitors behind one shared address all get the same server |
+
+Changing between the two cookies is safe, but visitors can get another server once, and may have to sign in to the app again. The key is made by
+F12, is the same on all hosts and is not part of an export. An installation that was moved with an export makes a new one.
+
+- Choose a cookie name that the app itself does not use
+- Pools of one site that have the same servers can share a cookie name. Pools with different servers need a name each, or visitors lose their
+  server whenever they change from one pool to the other
+- While a rule sends a share of the requests to a canary pool, visitors change between the pools and do not stay on one server
+- An encrypted cookie without a lifetime is the same for all visitors of a server. Somebody who collects them can count the servers, but not
+  find their addresses. The app itself gets the cookie opened, so a page that prints its cookies shows the address
+- F12 before 0.1.9 does not know the encrypted cookie. After a way back it uses the ordinary one, and refuses to save such a pool until you choose
+  its persistence again. It cannot import an export with such a pool either
 
 ## Health checks
 

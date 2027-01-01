@@ -55,7 +55,16 @@ func (s *Store) ClientSecrets(ctx context.Context) ([]ClientSecret, error) {
 // SessionKey returns the key that protects the sessions of visitors who used this provider. It
 // makes one the first time.
 func (s *Store) SessionKey(ctx context.Context, provider string) ([]byte, error) {
-	name := "sign-in-session/" + provider
+	return s.ownKey(ctx, "sign-in-session/"+provider)
+}
+
+// CookieKey returns the key that encrypts the cookies which keep visitors on one server. It is made
+// when it is first needed. With another key, visitors only get a server like new ones.
+func (s *Store) CookieKey(ctx context.Context) ([]byte, error) {
+	return s.ownKey(ctx, "persistence-cookies")
+}
+
+func (s *Store) ownKey(ctx context.Context, name string) ([]byte, error) {
 	key, err := s.Secret(ctx, name)
 	if !errors.Is(err, ErrNotFound) {
 		return key, err

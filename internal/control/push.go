@@ -75,7 +75,11 @@ func (c *Controller) compile(ctx context.Context, cfg *model.Config, certs []com
 	if err != nil {
 		return nil, err
 	}
-	return compile.Compile(compile.Input{Config: cfg, SignIn: secrets, Certs: certs, Addresses: addresses,
+	cookies, err := c.cookieKey(ctx, cfg)
+	if err != nil {
+		return nil, err
+	}
+	return compile.Compile(compile.Input{Config: cfg, SignIn: secrets, CookieKey: cookies, Certs: certs, Addresses: addresses,
 		Bind: c.opt.Bind, HTTPPort: c.opt.HTTPPort, HTTPSPort: c.opt.HTTPSPort, HealthPort: c.opt.HealthPort, Blocklist: c.opt.Blocklist, Roots: c.opt.Roots, HealthLog: c.opt.HealthLog, WAF: c.filter(), Requests: c.reports()})
 }
 

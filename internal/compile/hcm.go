@@ -35,6 +35,7 @@ const (
 	filterCookies = "f12.cookies"
 	filterScript  = "f12.script"
 	filterHost    = "f12.host"
+	filterSeal    = "f12.persistence_seal"
 	filterSession = "f12.persistence"
 	filterRewrite = "f12.rewrite"
 )
@@ -51,6 +52,8 @@ func (c *compiler) hcm(routes string, quic bool) *listenerv3.Filter {
 			c.httpFilter(filterScript, &luav3.Lua{DefaultSourceCode: inline("-- inactive"), ClearRouteCache: boolean(false),
 				StatPrefix: "script"}),
 			c.httpFilter(filterHost, &h2mv3.Config{}),
+			// Opens the cookie for the next filter, and seals what that one sets, as answers pass in reverse order.
+			c.sealing(),
 			c.httpFilter(filterSession, &sessionv3.StatefulSession{}),
 			// Without ClearRouteCache false, Envoy would choose a site again by the rewritten hostname, and
 			// so send a request past the access rules of the site that was chosen first.

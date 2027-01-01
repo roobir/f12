@@ -40,6 +40,9 @@ type Persistence struct {
 	TTLSecs    int    `json:"ttlSecs,omitempty"`
 	SameSite   string `json:"sameSite,omitempty"`
 	Header     string `json:"header,omitempty"`
+	// Encrypted hides the address of the member in the cookie. F12 before 0.1.9 serves the pool
+	// with an ordinary cookie, but does not save or import it.
+	Encrypted bool `json:"encrypted,omitempty"`
 }
 
 // UpstreamTLS controls HTTPS to the backends. An empty SNI follows the (rewritten) Host.

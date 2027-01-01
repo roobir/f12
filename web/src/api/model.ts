@@ -18,7 +18,14 @@ export type Pool = {
   members: Member[];
   minActive: number;
   monitorId?: string;
-  persistence: { kind: string; cookieName?: string; ttlSecs?: number; sameSite?: string; header?: string };
+  persistence: {
+    kind: string;
+    cookieName?: string;
+    ttlSecs?: number;
+    sameSite?: string;
+    header?: string;
+    encrypted?: boolean;
+  };
   upstreamTls: { enabled: boolean; verify: boolean; sni?: string; caPem?: string };
   limits: { maxConnections: number; maxPending: number; maxRetries: number; connectTimeoutSecs: number };
   outlier: { enabled: boolean; errors: number; ejectSecs: number; maxEjectPercent: number };

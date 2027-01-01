@@ -31,7 +31,9 @@ local function split_url(url)
   local scheme, authority, rest = url:match("^([%a][%w+.-]*://)([^/?#]*)(.*)$")
   if not scheme then scheme, authority, rest = url:match("^(//)([^/?#]*)(.*)$") end
   if not scheme or authority:find("@", 1, true) then return nil end
-  local host, port = authority:match("^([^:]+)(:?%d*)$")
+  -- One pattern for both would try every way to split a long run of digits, and take seconds for it.
+  local host, port = authority:match("^([^:]+)(.*)$")
+  if not host or (port ~= "" and not port:find("^:%d*$")) then return nil end
   return scheme, host, port, rest
 end
 

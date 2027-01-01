@@ -36,6 +36,7 @@ type Input struct {
 	HTTPSPort  int
 	HealthPort int                     // for load balancers; 0 turns it off
 	SignIn     map[string]SignInSecret // by provider
+	CookieKey  []byte                  // protects encrypted persistence cookies
 	WAF        waf.Installation        // empty where F12 runs without the attack filter
 	Blocklist  string                  // the file with blocked addresses; it is there on every host
 	Requests   bool                    // tell F12 about each one, see package access

@@ -114,6 +114,9 @@ func (c *compiler) forward(s model.Site, r model.Rule, m *routev3.RouteMatch, sc
 	}
 	if p := c.pools[r.PoolID]; p.Persistence.Kind == "cookie" {
 		out.TypedPerFilterConfig[filterSession] = c.cookieFilter(p, scheme)
+		if c.sealed(r) {
+			out.TypedPerFilterConfig[filterSeal] = c.sealFilter(p)
+		}
 	}
 	return out
 }
