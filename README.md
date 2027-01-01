@@ -45,7 +45,7 @@ With Docker:
 
 ```sh
 mkdir f12 && cd f12
-curl -fsSLO https://raw.githubusercontent.com/roobir/f12/v0.1.9/deploy/aio/compose.yaml
+curl -fsSLO https://raw.githubusercontent.com/roobir/f12/v0.1.10/deploy/aio/compose.yaml
 docker compose up -d
 docker compose exec f12 f12 setup-code   # the one-time code for the first sign-in
 ```

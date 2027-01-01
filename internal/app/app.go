@@ -125,7 +125,7 @@ func (c Config) start(ctx context.Context, g *errgroup.Group, st *store.Store) e
 	}
 	meter := machine.New(c.DataDir)
 	manager, own, hub := acme.NewManager(st, ctl.Refresh), authority.NewService(st, ctl.Refresh), live.New(c.samples(fleet, ctl, meter))
-	if err := c.serveHosts(ctx, g, fleet, ctl, hub); err != nil {
+	if err := c.serveHosts(ctx, g, fleet, ctl, hub, st); err != nil {
 		return err
 	}
 	recorder, watcher := keepHistory(st, hub, fleet, meter), &watch.Service{Store: st, Control: ctl, Hosts: fleet, Live: hub, Machine: meter, CrowdSec: reputation, Syslog: siem, Local: local, Base: base.Client{Socket: c.BaseSocket}}

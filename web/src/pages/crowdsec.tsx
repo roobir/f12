@@ -57,6 +57,9 @@ function Now({ status }: { status: CrowdSecStatus }) {
       ) : (
         <State state={status.connected ? "healthy" : "unknown"}>{status.connected ? "Connected" : "Connecting"}</State>
       )}
+      {status.full && (
+        <p className="mt-2">CrowdSec has more blocks than F12 takes, so some are missing. Subscribe to fewer lists.</p>
+      )}
       <dl className="mt-4 grid gap-4 sm:grid-cols-2">
         <Figure label="Listed addresses and networks" value={status.addresses} />
         <Figure label="Requests from them since the proxy started" value={listed} />

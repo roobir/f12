@@ -36,7 +36,8 @@ Good to know:
   **Access**.
 - **Behind another proxy**, such as a Cloudflare Tunnel, enter its network under **Trusted proxies** on the System page.
   Otherwise all visitors have the address of that proxy, and nobody is blocked.
-- Only bans of addresses and networks count, up to 200,000. F12 cannot show a captcha and does not know countries.
+- Only bans of addresses and networks count, up to 200,000 from at most 300,000 decisions. With more, the page says that some are
+  missing. F12 cannot show a captcha and does not know countries.
 - Sites of the type TCP or TLS passthrough are not covered.
 - Turning CrowdSec on or off ends long connections, such as WebSockets, after a short while. Apps connect again by
   themselves. Changing from watching to blocking does not do this.

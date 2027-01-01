@@ -2,6 +2,7 @@
 package oidc
 
 import (
+	"cmp"
 	"context"
 	"crypto/tls"
 	"crypto/x509"
@@ -10,6 +11,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"net/url"
 	"slices"
 	"strings"
 	"time"
@@ -90,6 +92,11 @@ func read(r io.Reader, issuer string) (*Found, error) {
 	}
 	if strings.TrimSuffix(d.Issuer, "/") != strings.TrimSuffix(issuer, "/") {
 		return nil, fmt.Errorf("the provider calls itself %q; enter that address", d.Issuer)
+	}
+	for _, address := range []string{d.Auth, d.Token, d.Keys, cmp.Or(d.Logout, d.Auth)} {
+		if u, err := url.Parse(address); err != nil || u.Scheme != "https" || u.Host == "" {
+			return nil, fmt.Errorf("the provider names an address without https://: %.200q", address) // codes and secrets go there
+		}
 	}
 	f := &Found{Issuer: d.Issuer, AuthorizationURL: d.Auth, TokenURL: d.Token, KeysURL: d.Keys, LogoutURL: d.Logout, Scopes: []string{},
 		BasicAuth: !slices.Contains(d.Ways, "client_secret_post")} // the header is the default in the standard

@@ -5,6 +5,7 @@ package hosts
 import (
 	"encoding/json"
 	"net/http"
+	"slices"
 
 	"github.com/roobir/f12/internal/access"
 	"github.com/roobir/f12/internal/link"
@@ -20,6 +21,8 @@ func (s *Service) attacks(w http.ResponseWriter, r *http.Request, h *store.Host)
 		http.Error(w, "unreadable events", http.StatusBadRequest)
 		return
 	}
+	exists := s.sites(r)
+	in.Events = slices.DeleteFunc(in.Events, func(e attack.Event) bool { return !exists(e.Site) })
 	for i := range in.Events {
 		in.Events[i] = in.Events[i].Limited() // a host that was taken over must not fill the disk
 	}
@@ -36,6 +39,8 @@ func (s *Service) requests(w http.ResponseWriter, r *http.Request, h *store.Host
 		http.Error(w, "unreadable requests", http.StatusBadRequest)
 		return
 	}
+	exists := s.sites(r)
+	in.Requests = slices.DeleteFunc(in.Requests, func(q access.Request) bool { return q.Listed != "" && !exists(q.Listed) })
 	for i := range in.Requests {
 		in.Requests[i] = in.Requests[i].Limited()
 	}
@@ -44,4 +49,12 @@ func (s *Service) requests(w http.ResponseWriter, r *http.Request, h *store.Host
 		s.Requests(h.Name, in)
 	}
 	answer(w, struct{}{})
+}
+
+// sites tells which sites exist. F12 remembers something for each one, so a host that was taken over must not invent any.
+func (s *Service) sites(r *http.Request) func(string) bool {
+	if s.Sites == nil {
+		return func(string) bool { return true }
+	}
+	return s.Sites(r.Context())
 }

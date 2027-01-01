@@ -11,9 +11,6 @@ import (
 	"github.com/roobir/f12/internal/waf/attack"
 )
 
-// rawBody makes the engine keep bodies of a kind that it does not take apart. The number is for local use.
-const rawBody = `SecRule REQBODY_PROCESSOR "!@rx ^(?i:urlencoded|multipart|xml|json)$" "id:190900,phase:1,t:none,noauditlog,ctl:requestBodyProcessor=RAW"`
-
 // Catalogue returns the virtual patches that this F12 knows.
 func (in Installation) Catalogue() *patch.Catalogue {
 	if in.Patches != nil {
@@ -25,17 +22,15 @@ func (in Installation) Catalogue() *patch.Catalogue {
 // Patches returns the directives of all virtual patches that are not off, for sites with one choice. Empty is the choice for all sites.
 func Patches(c *patch.Catalogue, set *model.Patches, choice string) string {
 	var lines []string
-	raw := false
 	for _, p := range c.Patches {
 		mode := set.OnSite(choice, p.ID, p.Caution != "")
 		if mode == model.PatchOff {
 			continue
 		}
-		raw = raw || p.NeedsRawBody()
 		lines = append(lines, p.Directives(mode == model.PatchBlock))
 	}
-	if raw {
-		lines = append([]string{rawBody}, lines...)
+	if len(lines) > 0 {
+		lines = append([]string{patch.Prepare}, lines...)
 	}
 	return strings.Join(lines, "\n")
 }

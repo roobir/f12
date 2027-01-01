@@ -7,7 +7,6 @@ import (
 	"net/netip"
 	"sync"
 	"time"
-	"unique"
 
 	"github.com/roobir/f12/internal/blocklist"
 )
@@ -34,6 +33,7 @@ type Service struct {
 	sorted  blocklist.Sorted
 	fullAt  time.Time // zero asks for everything next time
 	off     bool      // and everyone knows
+	full    bool      // there were more blocks than maxEntries
 
 	mu      sync.Mutex
 	status  Status
@@ -97,6 +97,8 @@ func (s *Service) step(ctx context.Context) {
 	now := time.Now()
 	if all {
 		s.fullAt = now
+	} else if got.Lost {
+		s.fullAt = time.Time{}
 	}
 	if s.take(got, all, now) {
 		s.remember()
@@ -105,42 +107,4 @@ func (s *Service) step(ctx context.Context) {
 		s.publish(all)
 	}
 	s.note(nil)
-}
-
-// take applies the news and reports whether it changed anything.
-func (s *Service) take(n *news, all bool, now time.Time) (changed bool) {
-	gone := map[int64]bool{} // also blocks that came and went since the last answer
-	if all {
-		clear(s.entries)
-		changed = true
-	} else {
-		for _, d := range n.Deleted {
-			gone[d.ID] = true
-			if e, ok := s.entries[d.ID]; ok {
-				delete(s.entries, d.ID)
-				changed = changed || e.until > now.Unix() // the others end without being told
-			}
-		}
-	}
-	for id, e := range s.entries {
-		if e.until <= now.Unix() {
-			delete(s.entries, id)
-		}
-	}
-	for _, d := range n.New {
-		if network, until, ok := d.block(now); ok && until > now.Unix() && !gone[d.ID] {
-			if e, known := s.entries[d.ID]; !known || until > e.until+rounding {
-				s.entries[d.ID], changed = entry{network, until, unique.Make(Reason{short(d.Origin), short(d.Scenario)})}, true
-			}
-		}
-	}
-	return changed
-}
-
-func (s *Service) list() blocklist.List {
-	out := blocklist.List{}
-	for _, e := range s.entries {
-		out.Add(e.network, e.until)
-	}
-	return out
 }

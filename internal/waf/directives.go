@@ -65,7 +65,7 @@ SecDefaultAction "phase:4,nolog,auditlog,pass"
 SecDefaultAction "phase:5,nolog,auditlog,pass"
 SecRule REQUEST_HEADERS:Content-Type "@rx (?i)^[^a-z]*(?:application(?:/soap\+|/)|text/)xml" "id:200000,phase:1,t:none,noauditlog,ctl:requestBodyProcessor=XML"
 SecRule REQUEST_HEADERS:Content-Type "@rx (?i)^[^a-z]*application/(?:[^\s;,]*\+)?json" "id:200001,phase:1,t:none,noauditlog,ctl:requestBodyProcessor=JSON"
-SecRule REQUEST_HEADERS:Content-Type "@rx (?i)^(?:image/(?:png|jpeg|gif|webp|avif|heic)|audio/|video/|application/(?:octet-stream|grpc|x-protobuf|protobuf|pdf|zip|gzip|x-gzip|x-tar|vnd\.docker\.image|vnd\.oci\.image\.layer))" "id:200010,phase:1,t:none,noauditlog,ctl:requestBodyAccess=Off"
+SecRule REQUEST_HEADERS:Content-Type "@rx ` + patch.Binary + `" "id:200010,phase:1,t:none,noauditlog,ctl:requestBodyAccess=Off"
 ` + asText + `
 SecAuditEngine RelevantOnly
 SecAuditLogRelevantStatus "^(?:400|403|413)$"

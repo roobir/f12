@@ -5,7 +5,14 @@ import { expect, test } from "vitest";
 import { defaults } from "@/lib/defaults";
 import { admin, open } from "@/test-api";
 
-const provider = { ...defaults().identity, id: "p", name: "Radish", issuer: "https://id.test" };
+const provider = {
+  ...defaults().identity,
+  id: "p",
+  name: "Radish",
+  issuer: "https://id.test",
+  clientId: "f12",
+  groupsClaim: "teams",
+};
 const draft = { body: [{ kind: "identity", id: "p", version: 1, body: provider }] };
 
 test("an administrator chooses a provider and its groups", async () => {
@@ -23,7 +30,9 @@ test("an administrator chooses a provider and its groups", async () => {
   expect(dialog.getByText("https://f12.test/api/v1/session/callback")).toBeTruthy();
   await userEvent.type(dialog.getByLabelText("Administrator"), "Net Admins{enter}ops");
   await userEvent.click(dialog.getByRole("button", { name: "Turn on" }));
-  const body = { providerId: "p", address: "https://f12.test/users", roles: { admin: ["Net Admins", "ops"] } };
+  expect(dialog.getByText("teams")).toBeTruthy();
+  const seen = { issuer: "https://id.test", clientId: "f12", groupsClaim: "teams", caPem: "" };
+  const body = { providerId: "p", address: "https://f12.test/users", roles: { admin: ["Net Admins", "ops"] }, seen };
   await waitFor(() => expect(sent).toEqual([{ request: "PUT admin-sign-in", body }]));
 });
 
